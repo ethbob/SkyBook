@@ -1,3 +1,5 @@
+import { ApiError, requestApi } from '../api/client';
+
 export type UserRole = 'PASSENGER' | 'ADMIN';
 
 export interface User {
@@ -23,33 +25,8 @@ interface UserResponse {
   user: User;
 }
 
-interface ErrorResponse {
-  message?: string;
-  fieldErrors?: Record<string, string[]>;
-}
-
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    public readonly fieldErrors: Record<string, string[]> = {},
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-async function request(path: string, options?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api/auth${path}`, options);
-  if (!response.ok) {
-    const error: ErrorResponse = await response.json().catch(() => ({}));
-    throw new ApiError(error.message ?? 'Ошибка запроса. Попробуйте ещё раз.', response.status, error.fieldErrors);
-  }
-  return response;
-}
-
 async function postUser(path: string, input: LoginInput | RegisterInput): Promise<User> {
-  const response = await request(path, {
+  const response = await requestApi(`/auth${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -68,7 +45,7 @@ export function register(input: RegisterInput) {
 
 export async function getCurrentUser(): Promise<User | null> {
   try {
-    const response = await request('/me');
+    const response = await requestApi('/auth/me');
     const data: UserResponse = await response.json();
     return data.user;
   } catch (error) {
@@ -78,5 +55,5 @@ export async function getCurrentUser(): Promise<User | null> {
 }
 
 export async function logout() {
-  await request('/logout', { method: 'POST' });
+  await requestApi('/auth/logout', { method: 'POST' });
 }

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ApiError, login, register } from '../auth/api';
+import { login, register } from '../auth/api';
+import { ApiError } from '../api/client';
 import { currentUserKey, useCurrentUser } from '../auth/useCurrentUser';
 
 interface AuthPageProps {
@@ -24,6 +25,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
       : login({ email, password }),
     onSuccess: async (user) => {
       await queryClient.cancelQueries({ queryKey: currentUserKey });
+      await queryClient.cancelQueries({ queryKey: ['admin'] });
+      queryClient.removeQueries({ queryKey: ['admin'] });
       queryClient.setQueryData(currentUserKey, user);
       navigate('/account', { replace: true });
     },

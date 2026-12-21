@@ -4,6 +4,8 @@ import { logout } from './auth/api';
 import { currentUserKey, useCurrentUser } from './auth/useCurrentUser';
 import AuthPage from './pages/AuthPage';
 import AccountPage from './pages/AccountPage';
+import AdminLayout from './admin/AdminLayout';
+import CatalogPage from './admin/CatalogPage';
 
 function Layout() {
   const currentUser = useCurrentUser();
@@ -13,7 +15,9 @@ function Layout() {
     mutationFn: logout,
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: currentUserKey });
+      await queryClient.cancelQueries({ queryKey: ['admin'] });
       queryClient.setQueryData(currentUserKey, null);
+      queryClient.removeQueries({ queryKey: ['admin'] });
       navigate('/', { replace: true });
     },
   });
@@ -27,6 +31,7 @@ function Layout() {
             {currentUser.data ? (
               <>
                 <Link to="/account">Личный кабинет</Link>
+                {currentUser.data.role === 'ADMIN' && <Link to="/admin">Админ-панель</Link>}
                 <button className="secondary-button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>
                   {logoutMutation.isPending ? 'Выходим…' : 'Выйти'}
                 </button>
@@ -67,6 +72,13 @@ export default function App() {
         <Route path="login" element={<AuthPage key="login" mode="login" />} />
         <Route path="register" element={<AuthPage key="register" mode="register" />} />
         <Route path="account" element={<AccountPage />} />
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="airports" replace />} />
+          <Route path="airports" element={<CatalogPage key="airports" resource="airports" />} />
+          <Route path="aircrafts" element={<CatalogPage key="aircrafts" resource="aircrafts" />} />
+          <Route path="tariffs" element={<CatalogPage key="tariffs" resource="tariffs" />} />
+          <Route path="services" element={<CatalogPage key="services" resource="services" />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -3,6 +3,7 @@ import type { ErrorRequestHandler } from 'express';
 import authRoutes from './auth/routes.js';
 import { requireAdmin, requireAuth } from './auth/middleware.js';
 import { checkOrigin } from './auth/origin.js';
+import { adminCatalogRoutes, publicCatalogRoutes } from './catalog/routes.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -16,7 +17,8 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.use('/api/auth', authRoutes);
-app.use('/api/admin', requireAuth, requireAdmin);
+app.use('/api/admin', requireAuth, requireAdmin, adminCatalogRoutes);
+app.use('/api', publicCatalogRoutes);
 
 app.use('/api', (_request, response) => {
   response.status(404).json({ message: 'Маршрут не найден' });
