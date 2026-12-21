@@ -8,17 +8,23 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file=.env dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prisma:validate": "prisma validate"
+    "prisma:validate": "prisma validate",
+    "admin:promote": "tsx --env-file=.env src/scripts/promoteAdmin.ts"
   },
   "dependencies": {
     "express": "5.2.1",
-    "@prisma/client": "6.19.0"
+    "@prisma/client": "6.19.0",
+    "bcrypt": "6.0.0",
+    "jsonwebtoken": "9.0.3",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "typescript": "5.7.3",
     "tsx": "4.20.6",
     "@types/node": "22.19.17",
     "@types/express": "5.0.6",
-    "prisma": "6.19.0"
+    "prisma": "6.19.0",
+    "@types/bcrypt": "6.0.0",
+    "@types/jsonwebtoken": "9.0.10"
   }
 }
