@@ -6,3 +6,236 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum UserRole {
+  PASSENGER
+  ADMIN
+}
+
+enum FlightStatus {
+  SCHEDULED
+  DELAYED
+  BOARDING
+  DEPARTED
+  CANCELLED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum SeatStatus {
+  AVAILABLE
+  RESERVED
+  BOOKED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole @default(PASSENGER)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  bookings      Booking[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Airport {
+  id          Int    @id @default(autoincrement())
+  airportCode String @unique @db.VarChar(3)
+  name        String
+  city        String
+  country     String
+
+  departureFlights Flight[] @relation("DepartureAirport")
+  arrivalFlights   Flight[] @relation("ArrivalAirport")
+
+  @@map("airports")
+}
+
+model Aircraft {
+  id                 Int    @id @default(autoincrement())
+  registrationNumber String @unique
+  model              String
+  rowCount           Int
+  seatLayout         String
+
+  flights Flight[]
+
+  @@map("aircrafts")
+}
+
+model Flight {
+  id                 Int          @id @default(autoincrement())
+  flightNumber       String
+  departureAirportId Int
+  arrivalAirportId   Int
+  aircraftId         Int
+  departureTime      DateTime     @db.Timestamptz(3)
+  arrivalTime        DateTime     @db.Timestamptz(3)
+  basePrice          Decimal      @db.Decimal(12, 2)
+  status             FlightStatus @default(SCHEDULED)
+
+  departureAirport Airport      @relation("DepartureAirport", fields: [departureAirportId], references: [id], onDelete: Restrict)
+  arrivalAirport   Airport      @relation("ArrivalAirport", fields: [arrivalAirportId], references: [id], onDelete: Restrict)
+  aircraft         Aircraft     @relation(fields: [aircraftId], references: [id], onDelete: Restrict)
+  bookings         Booking[]
+  seats            FlightSeat[]
+
+  @@index([departureAirportId, arrivalAirportId, departureTime])
+  @@index([arrivalAirportId])
+  @@index([aircraftId])
+  @@map("flights")
+}
+
+model Tariff {
+  id                Int     @id @default(autoincrement())
+  name              String
+  description       String
+  additionalPrice   Decimal @db.Decimal(12, 2)
+  includedBaggageKg Int
+
+  bookings Booking[]
+
+  @@map("tariffs")
+}
+
+model Service {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String
+  price       Decimal @db.Decimal(12, 2)
+
+  bookingServices BookingService[]
+
+  @@map("services")
+}
+
+model Booking {
+  id          Int           @id @default(autoincrement())
+  bookingCode String        @unique @db.VarChar(6)
+  userId      Int
+  flightId    Int
+  tariffId    Int
+  totalPrice  Decimal       @db.Decimal(12, 2)
+  status      BookingStatus @default(PENDING)
+  expiresAt   DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  flight     Flight      @relation(fields: [flightId], references: [id], onDelete: Restrict)
+  tariff     Tariff      @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  passengers Passenger[]
+  payments   Payment[]
+
+  @@index([userId, createdAt])
+  @@index([flightId])
+  @@index([tariffId])
+  @@index([status, expiresAt])
+  @@map("bookings")
+}
+
+model Passenger {
+  id                 Int      @id @default(autoincrement())
+  bookingId          Int
+  firstName          String
+  lastName           String
+  birthDate          DateTime @db.Date
+  passportNumber     String
+  nationality        String
+  passportExpiryDate DateTime @db.Date
+  ticketPrice        Decimal  @db.Decimal(12, 2)
+
+  booking         Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  seat            FlightSeat?
+  ticket          Ticket?
+  bookingServices BookingService[]
+
+  @@index([bookingId])
+  @@map("passengers")
+}
+
+model FlightSeat {
+  id          Int        @id @default(autoincrement())
+  flightId    Int
+  seatNumber  String
+  status      SeatStatus @default(AVAILABLE)
+  passengerId Int?       @unique
+
+  flight    Flight     @relation(fields: [flightId], references: [id], onDelete: Restrict)
+  passenger Passenger? @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+
+  @@unique([flightId, seatNumber])
+  @@map("flight_seats")
+}
+
+model Ticket {
+  id           Int       @id @default(autoincrement())
+  ticketNumber String    @unique
+  passengerId  Int       @unique
+  issuedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  checkedInAt  DateTime? @db.Timestamptz(3)
+
+  passenger Passenger @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+
+  @@map("tickets")
+}
+
+model BookingService {
+  id          Int     @id @default(autoincrement())
+  passengerId Int
+  serviceId   Int
+  quantity    Int
+  price       Decimal @db.Decimal(12, 2)
+
+  passenger Passenger @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([passengerId, serviceId])
+  @@index([serviceId])
+  @@map("booking_services")
+}
+
+model Payment {
+  id              Int           @id @default(autoincrement())
+  bookingId       Int
+  stripePaymentId String?       @unique
+  amount          Decimal       @db.Decimal(12, 2)
+  status          PaymentStatus @default(PENDING)
+  paidAt          DateTime?     @db.Timestamptz(3)
+  refundedAt      DateTime?     @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@map("payments")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}

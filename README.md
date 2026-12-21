@@ -6,6 +6,8 @@
 
 Создайте `backend/.env` из `backend/.env.example` и укажите параметры своей базы PostgreSQL. Установите зависимости в каждом каталоге командой `npm install`.
 
+Примените миграции к подготовленной базе: из каталога `backend` выполните `npx prisma migrate deploy` и `npx prisma generate`. Для просмотра таблиц в браузере используйте `npx prisma studio`.
+
 В одном терминале запустите сервер: `cd backend` и `npm run dev`. В другом запустите клиент: `cd frontend` и `npm run dev`. Откройте http://localhost:5173 и нажмите «Проверить API».
 
 Клиент перенаправляет запросы `/api` на Express через прокси Vite. Для сборки каждой части используется `npm run build` из соответствующего каталога.
