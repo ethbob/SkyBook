@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 a { color: #184d86; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button, .primary-link {
   display: inline-block;
   border: 0;
@@ -21,7 +21,7 @@ button, .primary-link {
   text-decoration: none;
 }
 button:disabled { cursor: wait; opacity: 0.65; }
-button:focus-visible, a:focus-visible, input:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 3px solid #184d86;
   outline-offset: 3px;
 }
@@ -111,7 +111,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .catalog-form form { display: grid; gap: 16px; }
 .catalog-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .catalog-fields label, .catalog-search { display: flex; flex-direction: column; min-width: 0; gap: 6px; font-weight: 600; }
-.catalog-fields input, .catalog-fields textarea, .catalog-search input {
+.catalog-fields input, .catalog-fields textarea, .catalog-fields select, .catalog-search input {
   font: inherit;
   color: inherit;
   width: 100%;
@@ -140,6 +140,11 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .delete-button { background: white; color: #a82626; border: 1px solid #dec3c3; }
 .catalog-empty { border: 1px dashed #b7c8da; padding: 24px; border-radius: 8px; color: #526579; }
 .catalog-form .form-error { margin-bottom: 10px; }
+.flight-hint, .flight-meta { color: #526579; font-size: 0.85rem; }
+.flight-hint { margin: 0; }
+.flight-meta { display: block; margin-top: 3px; }
+.flights-table { min-width: 1000px; }
+.flight-status { max-width: 100%; padding: 6px; border: 1px solid #b7c8da; border-radius: 6px; background: white; color: inherit; }
 
 @media (max-width: 760px) {
   .admin-layout { grid-template-columns: 1fr; gap: 16px; }

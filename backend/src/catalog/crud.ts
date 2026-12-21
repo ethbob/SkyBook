@@ -12,7 +12,13 @@ interface CatalogActions<Input extends object> {
 
 export class CatalogConflict extends Error {}
 
-function parseId(value: string) {
+export class CatalogValidationError extends Error {
+  constructor(public readonly fieldErrors: Record<string, string[]>) {
+    super('Проверьте данные');
+  }
+}
+
+export function parseId(value: string) {
   const id = Number(value);
   return /^\d+$/.test(value) && Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }
@@ -84,7 +90,11 @@ export function createCatalogRouter<Input extends object>(
   return router;
 }
 
-export const handleCatalogError: ErrorRequestHandler = (error, _request, response, next) => {
+export const handleCatalogError: ErrorRequestHandler = (error, request, response, next) => {
+  if (error instanceof CatalogValidationError) {
+    response.status(400).json({ message: error.message, fieldErrors: error.fieldErrors });
+    return;
+  }
   if (error instanceof CatalogConflict) {
     response.status(409).json({ message: error.message });
     return;
@@ -95,7 +105,9 @@ export const handleCatalogError: ErrorRequestHandler = (error, _request, respons
       return;
     }
     if (error.code === 'P2003') {
-      response.status(409).json({ message: 'Запись используется в других данных и не может быть удалена' });
+      response.status(409).json({ message: request.method === 'DELETE'
+        ? 'Запись используется в других данных и не может быть удалена'
+        : 'Связанная запись больше недоступна' });
       return;
     }
     if (error.code === 'P2025') {

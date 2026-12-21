@@ -29,6 +29,7 @@ export default function AdminLayout() {
       <aside className="admin-navigation" aria-label="Разделы административной панели">
         <h2>Управление</h2>
         <nav>
+          <NavLink to="/admin/flights">Рейсы</NavLink>
           {Object.entries(catalogs).map(([resource, config]) => (
             <NavLink key={resource} to={`/admin/${resource}`}>{config.title}</NavLink>
           ))}

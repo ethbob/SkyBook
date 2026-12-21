@@ -6,6 +6,7 @@ import AuthPage from './pages/AuthPage';
 import AccountPage from './pages/AccountPage';
 import AdminLayout from './admin/AdminLayout';
 import CatalogPage from './admin/CatalogPage';
+import FlightsPage from './admin/flights/FlightsPage';
 
 function Layout() {
   const currentUser = useCurrentUser();
@@ -73,7 +74,8 @@ export default function App() {
         <Route path="register" element={<AuthPage key="register" mode="register" />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="airports" replace />} />
+          <Route index element={<Navigate to="flights" replace />} />
+          <Route path="flights" element={<FlightsPage />} />
           <Route path="airports" element={<CatalogPage key="airports" resource="airports" />} />
           <Route path="aircrafts" element={<CatalogPage key="aircrafts" resource="aircrafts" />} />
           <Route path="tariffs" element={<CatalogPage key="tariffs" resource="tariffs" />} />

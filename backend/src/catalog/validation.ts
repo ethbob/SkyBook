@@ -3,7 +3,7 @@ import { z } from 'zod';
 const shortText = z.string().trim().min(1, 'Заполните поле').max(150, 'Введите не более 150 символов');
 const description = z.string().trim().min(1, 'Введите описание').max(1000, 'Введите не более 1000 символов');
 
-const price = z.union([z.number().finite(), z.string().trim()])
+export const priceSchema = z.union([z.number().finite(), z.string().trim()])
   .transform((value) => String(value))
   .refine((value) => /^\d{1,10}(\.\d{1,2})?$/.test(value), {
     message: 'Укажите неотрицательную цену с точностью до двух знаков после запятой',
@@ -33,14 +33,14 @@ export const aircraftSchema = z.object({
 export const tariffSchema = z.object({
   name: shortText,
   description,
-  additionalPrice: price,
+  additionalPrice: priceSchema,
   includedBaggageKg: z.number().int('Вес багажа должен быть целым числом').min(0, 'Вес не может быть отрицательным').max(2147483647),
 }).strict();
 
 export const serviceSchema = z.object({
   name: shortText,
   description,
-  price,
+  price: priceSchema,
 }).strict();
 
 export type AircraftInput = z.infer<typeof aircraftSchema>;
