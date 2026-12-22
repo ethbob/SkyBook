@@ -1,7 +1,10 @@
 import nodemailer from 'nodemailer';
+import { createHmac } from 'node:crypto';
 
-const brevoKey = process.env.BREVO_API_KEY;
-const brevoSender = process.env.BREVO_SENDER_EMAIL;
+const gmailUrl = process.env.GMAIL_MAIL_URL;
+const gmailSecret = process.env.GMAIL_MAIL_SECRET;
+const gmailConfigured = Boolean(gmailUrl && gmailSecret && /^[a-f0-9]{64}$/.test(gmailSecret)
+  && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(gmailUrl));
 const smtpHost = process.env.SMTP_HOST;
 const smtpPort = Number(process.env.SMTP_PORT ?? 587);
 const smtpUser = process.env.SMTP_USER;
@@ -20,27 +23,23 @@ interface Message {
   attachments?: { filename: string; content: Buffer }[];
 }
 
-export const emailConfigured = Boolean((brevoKey && brevoSender) || (transport && smtpSender));
+export const emailConfigured = Boolean(gmailConfigured || (transport && smtpSender));
 
 export async function sendEmail(message: Message): Promise<boolean> {
   try {
-    if (brevoKey && brevoSender) {
-      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({
-          sender: { name: 'SkyBook', email: brevoSender }, to: [{ email: message.to }],
-          subject: message.subject, textContent: message.text,
-          headers: { IdempotencyKey: message.idempotencyKey },
-          attachment: message.attachments?.map((file) => ({ name: file.filename, content: file.content.toString('base64') })),
-        }),
+    if (gmailConfigured) {
+      const payload = JSON.stringify({
+        to: message.to, subject: message.subject, text: message.text, idempotencyKey: message.idempotencyKey,
+        sentAt: Date.now(), attachments: (message.attachments ?? []).map(file => ({ filename: file.filename, content: file.content.toString('base64') })),
       });
-      if (response.ok) return true;
-      const error = await response.json().catch(() => null);
-      // Brevo reports an already accepted idempotent request as a duplicate.
-      if (error?.code === 'duplicate_parameter' && /idempotency/i.test(String(error.message))) return true;
-      console.error('Email provider HTTP status:', response.status);
+      const signature = createHmac('sha256', gmailSecret!).update(payload).digest('hex');
+      const response = await fetch(gmailUrl!, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ payload, signature }),
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result?.ok === true) return true;
+      console.error('Gmail mail delivery failed:', response.status);
       return false;
     }
     if (!transport || !smtpSender) return false;
