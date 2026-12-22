@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../db.js';
+import { countries } from './countries.js';
 import { CatalogConflict, createCatalogRouter, handleCatalogError } from './crud.js';
 import { aircraftSchema, airportSchema, serviceSchema, tariffSchema, type AircraftInput } from './validation.js';
 
@@ -67,4 +68,8 @@ publicCatalogRoutes.get('/tariffs', async (_request, response) => {
 });
 publicCatalogRoutes.get('/services', async (_request, response) => {
   response.json({ items: await listServices() });
+});
+
+publicCatalogRoutes.get('/countries', (_request, response) => {
+  response.json({ items: countries });
 });

@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { ApiError } from '../api/client';
 import { useCurrentUser } from '../auth/useCurrentUser';
 import { getFlight, getFlightSeats, getTariffs } from '../flights/api';
-import { createBooking, getServices, priceFormatter, type PassengerInput } from './api';
+import { createBooking, getCountries, getServices, priceFormatter, type PassengerInput } from './api';
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
 const validId = (id: number) => Number.isInteger(id) && id > 0 && id <= 2147483647;
@@ -33,6 +33,7 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
   const seats = useQuery({ queryKey: ['flight-seats', flightId], queryFn: ({ signal }) => getFlightSeats(flightId, signal) });
   const tariffs = useQuery({ queryKey: ['tariffs'], queryFn: getTariffs });
   const services = useQuery({ queryKey: ['services'], queryFn: getServices });
+  const countries = useQuery({ queryKey: ['countries'], queryFn: getCountries, staleTime: Infinity });
   const [passengers, setPassengers] = useState<PassengerInput[]>(() => seatIds.map((seatId) => ({
     firstName: '', lastName: '', birthDate: '', passportNumber: '', nationality: '', passportExpiryDate: '', seatId, services: [],
   })));
@@ -55,9 +56,9 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
       }
     },
   });
-  const error = flight.error ?? seats.error ?? tariffs.error ?? services.error;
-  if (error) return <section><Link to={back}>К выбору мест</Link><p className="form-error" role="alert">{error instanceof ApiError ? error.message : 'Не удалось загрузить данные заказа'}</p><button onClick={() => { flight.refetch(); seats.refetch(); tariffs.refetch(); services.refetch(); }}>Повторить</button></section>;
-  if (!flight.data || !seats.data || !tariffs.data || !services.data) return <p>Загружаем данные заказа…</p>;
+  const error = flight.error ?? seats.error ?? tariffs.error ?? services.error ?? countries.error;
+  if (error) return <section><Link to={back}>К выбору мест</Link><p className="form-error" role="alert">{error instanceof ApiError ? error.message : 'Не удалось загрузить данные заказа'}</p><button onClick={() => { flight.refetch(); seats.refetch(); tariffs.refetch(); services.refetch(); countries.refetch(); }}>Повторить</button></section>;
+  if (!flight.data || !seats.data || !tariffs.data || !services.data || !countries.data) return <p>Загружаем данные заказа…</p>;
   const tariff = tariffs.data.find((item) => item.id === tariffId);
   const map = seats.data.items;
   const catalog = services.data;
@@ -94,7 +95,10 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
           <label>Имя как в паспорте<input required maxLength={80} value={passenger.firstName} onChange={(e) => updatePassenger(index, { firstName: e.target.value })} /></label>
           <label>Фамилия как в паспорте<input required maxLength={80} value={passenger.lastName} onChange={(e) => updatePassenger(index, { lastName: e.target.value })} /></label>
           <label>Дата рождения<input type="date" required max={dateFormat.format(new Date())} value={passenger.birthDate} onChange={(e) => updatePassenger(index, { birthDate: e.target.value })} /></label>
-          <label>Гражданство<input required minLength={2} maxLength={80} value={passenger.nationality} onChange={(e) => updatePassenger(index, { nationality: e.target.value })} /></label>
+          <label>Гражданство<select required value={passenger.nationality} onChange={(e) => updatePassenger(index, { nationality: e.target.value })}>
+            <option value="">Выберите страну</option>
+            {countries.data?.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+          </select></label>
           <label>Номер паспорта<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9]{3,30}" value={passenger.passportNumber} onChange={(e) => updatePassenger(index, { passportNumber: e.target.value.toUpperCase() })} /></label>
           <label>Срок действия паспорта<input type="date" required min={dateFormat.format(new Date(details.departureTime))} value={passenger.passportExpiryDate} onChange={(e) => updatePassenger(index, { passportExpiryDate: e.target.value })} /></label>
         </div>

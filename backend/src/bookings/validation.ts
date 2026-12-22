@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCountryCode } from '../catalog/countries.js';
 
 const idSchema = z.number().int().positive().max(2147483647);
 const nameSchema = z.string().trim().min(1).max(80);
@@ -9,7 +10,7 @@ const passengerSchema = z.object({
   lastName: nameSchema,
   birthDate: dateSchema,
   passportNumber: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,30}$/),
-  nationality: z.string().trim().min(2).max(80),
+  nationality: z.string().trim().toUpperCase().refine(isCountryCode, 'Выберите страну гражданства из списка'),
   passportExpiryDate: dateSchema,
   seatId: idSchema,
   services: z.array(serviceSchema).max(30),

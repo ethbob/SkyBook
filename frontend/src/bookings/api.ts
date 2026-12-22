@@ -1,5 +1,15 @@
 import { requestApi } from '../api/client';
 
+export interface Country {
+  code: string;
+  name: string;
+}
+
+export async function getCountries(): Promise<Country[]> {
+  const response = await requestApi('/countries');
+  return (await response.json()).items;
+}
+
 export interface Service {
   id: number;
   name: string;
