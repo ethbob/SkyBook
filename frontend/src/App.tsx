@@ -9,6 +9,7 @@ import CatalogPage from './admin/CatalogPage';
 import FlightsPage from './admin/flights/FlightsPage';
 import SearchPage from './flights/SearchPage';
 import SearchForm from './flights/SearchForm';
+import FlightPage from './flights/FlightPage';
 
 function Layout() {
   const currentUser = useCurrentUser();
@@ -72,6 +73,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="flights" element={<SearchPage />} />
+        <Route path="flights/:id" element={<FlightPage />} />
         <Route path="login" element={<AuthPage key="login" mode="login" />} />
         <Route path="register" element={<AuthPage key="register" mode="register" />} />
         <Route path="account" element={<AccountPage />} />

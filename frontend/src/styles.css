@@ -175,3 +175,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .search-fields { grid-template-columns: 1fr; }
   .result-route { flex-wrap: wrap; }
 }
+
+.flight-detail-page > h1 { margin: 18px 0; }
+.flight-detail-page > h2 { margin: 30px 0 12px; }
+.tariff-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.tariff-option { display: grid; gap: 8px; align-content: start; border: 1px solid #dfe6ef; border-radius: 12px; background: white; padding: 18px; cursor: pointer; }
+.tariff-option input { margin: 0; width: 18px; height: 18px; accent-color: #184d86; }
+.tariff-option span { color: #526579; overflow-wrap: anywhere; }
+.tariff-selected { border-color: #184d86; background: #edf4fd; box-shadow: inset 0 0 0 1px #184d86; }
+.seat-section, .booking-summary { background: white; border: 1px solid #dfe6ef; border-radius: 12px; padding: 22px; }
+.seat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seat-toolbar p { margin: 0; font-weight: 600; }
+.seat-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0; font-size: .9rem; color: #526579; }
+.seat-legend span { display: flex; align-items: center; gap: 5px; }
+.seat-legend i { width: 16px; height: 16px; display: inline-block; border-radius: 4px; }
+.seat-map-scroll { overflow-x: auto; padding: 12px 4px; }
+.seat-map { display: grid; gap: 6px; justify-content: start; width: max-content; margin: 0 auto; align-items: center; }
+.seat-column, .seat-row-number { text-align: center; color: #526579; font-size: .85rem; }
+.seat { width: 2.7rem; height: 2.7rem; padding: 0; border-radius: 6px; font-size: .9rem; font-weight: 600; }
+.seat-available { background: #edf4fd; color: #184d86; border: 1px solid #a8c1de; }
+.seat-selected { background: #184d86; color: white; border: 1px solid #184d86; }
+.seat-occupied { background: #dfe4ea; color: #758292; border: 1px solid #d0d7df; }
+.seat:disabled { cursor: default; opacity: .8; }
+.booking-summary { margin-top: 20px; }
+.booking-summary h2 { font-size: 1.25rem; margin-top: 0; }
+@media (max-width: 460px) { .seat-section, .booking-summary { padding: 16px; } }

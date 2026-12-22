@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import { searchFlights } from './api';
@@ -60,7 +60,7 @@ export default function SearchPage() {
               <span className="route-arrow" aria-hidden="true">→</span>
               <div><strong>{timeFormatter.format(new Date(flight.arrivalTime))}</strong><span>{flight.arrivalAirport.city} ({flight.arrivalAirport.airportCode})</span></div>
             </div>
-            <div className="result-price"><strong>{priceFormatter.format(Number(flight.basePrice))}</strong><span>Свободных мест: {flight.availableSeats}</span></div>
+            <div className="result-price"><strong>{priceFormatter.format(Number(flight.basePrice))}</strong><span>Свободных мест: {flight.availableSeats}</span><Link className="primary-link" to={`/flights/${flight.id}?passengers=${params.get('passengers') ?? '1'}`} state={{ search: query }}>Выбрать рейс</Link></div>
           </article>)}
         </div>}
       </>}

@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db.js';
+import { parseId } from '../catalog/crud.js';
 
 const airportCode = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -27,6 +28,14 @@ const sortOrders: Record<z.infer<typeof searchSchema>['sort'], Prisma.FlightOrde
   'price-desc': { basePrice: 'desc' },
 };
 
+const publicFlightSelect = {
+  id: true, flightNumber: true, departureTime: true, arrivalTime: true, basePrice: true, status: true,
+  departureAirport: { select: { airportCode: true, city: true, name: true } },
+  arrivalAirport: { select: { airportCode: true, city: true, name: true } },
+  aircraft: { select: { model: true } },
+  _count: { select: { seats: { where: { status: 'AVAILABLE' } } } },
+} satisfies Prisma.FlightSelect;
+
 export const publicFlightRoutes = Router();
 
 publicFlightRoutes.get('/flights', async (request, response) => {
@@ -50,16 +59,45 @@ publicFlightRoutes.get('/flights', async (request, response) => {
       status: { in: ['SCHEDULED', 'DELAYED'] },
       basePrice: maxPrice === undefined ? undefined : { lte: new Prisma.Decimal(maxPrice) },
     },
-    select: {
-      id: true, flightNumber: true, departureTime: true, arrivalTime: true, basePrice: true, status: true,
-      departureAirport: { select: { airportCode: true, city: true, name: true } },
-      arrivalAirport: { select: { airportCode: true, city: true, name: true } },
-      aircraft: { select: { model: true } },
-      _count: { select: { seats: { where: { status: 'AVAILABLE' } } } },
-    },
+    select: publicFlightSelect,
     orderBy: [sortOrders[sort], { departureTime: 'asc' }, { id: 'asc' }],
   });
   const items = flights.filter((flight) => flight._count.seats >= passengers)
     .map(({ _count, ...flight }) => ({ ...flight, availableSeats: _count.seats }));
   response.json({ items });
+});
+
+publicFlightRoutes.get('/flights/:id', async (request, response) => {
+  const id = parseId(request.params.id);
+  if (id === null) {
+    response.status(400).json({ message: 'Некорректный идентификатор рейса' });
+    return;
+  }
+  const flight = await prisma.flight.findUnique({ where: { id }, select: publicFlightSelect });
+  if (!flight) {
+    response.status(404).json({ message: 'Рейс не найден' });
+    return;
+  }
+  const { _count, ...details } = flight;
+  response.json({ item: { ...details, availableSeats: _count.seats } });
+});
+
+publicFlightRoutes.get('/flights/:id/seats', async (request, response) => {
+  const id = parseId(request.params.id);
+  if (id === null) {
+    response.status(400).json({ message: 'Некорректный идентификатор рейса' });
+    return;
+  }
+  const flight = await prisma.flight.findUnique({
+    where: { id },
+    select: {
+      aircraft: { select: { rowCount: true, seatLayout: true } },
+      seats: { select: { id: true, seatNumber: true, status: true } },
+    },
+  });
+  if (!flight) {
+    response.status(404).json({ message: 'Рейс не найден' });
+    return;
+  }
+  response.json({ ...flight.aircraft, items: flight.seats });
 });
