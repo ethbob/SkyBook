@@ -37,7 +37,7 @@ export function clearSession(response: Response) {
   response.clearCookie(cookieName, cookieOptions);
 }
 
-export function getSessionUserId(request: Request): number | null {
+export function getSession(request: Pick<Request, 'headers'>) {
   const cookie = request.headers.cookie
     ?.split(';')
     .map((value) => value.trim())
@@ -58,8 +58,13 @@ export function getSessionUserId(request: Request): number | null {
     }
 
     const userId = Number(payload.sub);
-    return Number.isSafeInteger(userId) && userId > 0 ? userId : null;
+    return Number.isSafeInteger(userId) && userId > 0 && typeof payload.exp === 'number'
+      ? { userId, expiresAt: payload.exp * 1000 } : null;
   } catch {
     return null;
   }
+}
+
+export function getSessionUserId(request: Pick<Request, 'headers'>): number | null {
+  return getSession(request)?.userId ?? null;
 }

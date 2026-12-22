@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import { CatalogConflict, CatalogValidationError } from '../catalog/crud.js';
+import { notifyBookingChanged, notifyFlightChanged } from '../notifications/realtime.js';
 import type { BookingInput } from './validation.js';
 import type { BookingAccess, BookingOwner } from './access.js';
 
@@ -42,7 +43,7 @@ export async function createBooking(owner: BookingOwner, input: BookingInput) {
   // Retry only collisions of the randomly generated booking code.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await prisma.$transaction(async (transaction) => {
+      const item = await prisma.$transaction(async (transaction) => {
         const flight = await transaction.flight.findUnique({ where: { id: input.flightId } });
         const tariff = await transaction.tariff.findUnique({ where: { id: input.tariffId } });
         const now = new Date();
@@ -92,6 +93,9 @@ export async function createBooking(owner: BookingOwner, input: BookingInput) {
         }
         return transaction.booking.findUniqueOrThrow({ where: { id: booking.id }, select: bookingSelect });
       }, transactionOptions);
+      notifyFlightChanged(input.flightId);
+      notifyBookingChanged(owner.userId);
+      return item;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && Array.isArray(error.meta?.target) && error.meta.target.includes('bookingCode')) continue;
       throw error;
@@ -101,7 +105,7 @@ export async function createBooking(owner: BookingOwner, input: BookingInput) {
 }
 
 export async function cancelBooking(access: BookingAccess, id: number) {
-  return prisma.$transaction(async (transaction) => {
+  const result = await prisma.$transaction(async (transaction) => {
     const booking = await transaction.booking.findFirst({ where: { id, ...access }, include: { payments: true } });
     if (!booking) return null;
     if (booking.status === 'PENDING') {
@@ -123,21 +127,31 @@ export async function cancelBooking(access: BookingAccess, id: number) {
     } else if (booking.status !== 'CANCELLED') {
       throw new CatalogConflict('Срок резервирования уже истёк');
     }
-    return transaction.booking.findUniqueOrThrow({ where: { id }, select: bookingSelect });
+    const item = await transaction.booking.findUniqueOrThrow({ where: { id }, select: bookingSelect });
+    return { item, userId: booking.userId, released: booking.status === 'PENDING' };
   }, transactionOptions);
+  if (!result) return null;
+  if (result.released) notifyFlightChanged(result.item.flight.id);
+  notifyBookingChanged(result.userId);
+  return result.item;
 }
 
 export async function expireBookings() {
-  const expired = await prisma.booking.findMany({ where: { status: 'PENDING', expiresAt: { lte: new Date() } }, select: { id: true } });
-  for (const { id } of expired) {
+  const expired = await prisma.booking.findMany({ where: { status: 'PENDING', expiresAt: { lte: new Date() } }, select: { id: true, flightId: true, userId: true } });
+  for (const { id, flightId, userId } of expired) {
     try {
-      await prisma.$transaction(async (transaction) => {
+      const changed = await prisma.$transaction(async (transaction) => {
         const changed = await transaction.booking.updateMany({ where: { id, status: 'PENDING', expiresAt: { lte: new Date() } }, data: { status: 'EXPIRED' } });
-        if (changed.count === 0) return;
+        if (changed.count === 0) return false;
         await transaction.flightSeat.updateMany({
           where: { status: 'RESERVED', passenger: { bookingId: id } }, data: { status: 'AVAILABLE', passengerId: null },
         });
+        return true;
       }, transactionOptions);
+      if (changed) {
+        notifyFlightChanged(flightId);
+        notifyBookingChanged(userId);
+      }
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')) throw error;
       // A concurrent payment or reservation update will be rechecked on the next pass.

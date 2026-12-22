@@ -2,6 +2,7 @@ import { FlightStatus, Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import { CatalogConflict, CatalogValidationError } from '../catalog/crud.js';
 import { aircraftSchema } from '../catalog/validation.js';
+import { notifyFlightChanged, notifyUser } from '../notifications/realtime.js';
 import type { FlightInput } from './validation.js';
 
 const flightInclude = {
@@ -70,8 +71,28 @@ export function findFlight(id: number) {
   return prisma.flight.findUnique({ where: { id }, include: flightInclude });
 }
 
-export function updateFlightStatus(id: number, status: FlightStatus) {
-  return prisma.flight.update({ where: { id }, data: { status }, include: flightInclude });
+const statusLabels: Record<FlightStatus, string> = {
+  SCHEDULED: 'По расписанию', DELAYED: 'Задержан', BOARDING: 'Посадка', DEPARTED: 'Вылетел', CANCELLED: 'Отменён',
+};
+
+export async function updateFlightStatus(id: number, status: FlightStatus) {
+  const { item, userIds } = await prisma.$transaction(async (transaction) => {
+    const current = await transaction.flight.findUniqueOrThrow({ where: { id }, include: flightInclude });
+    if (current.status === status) return { item: current, userIds: [] as number[] };
+    const item = await transaction.flight.update({ where: { id }, data: { status }, include: flightInclude });
+    const bookings = await transaction.booking.findMany({
+      where: { flightId: id, userId: { not: null }, OR: [{ status: 'CONFIRMED' }, { status: 'PENDING', expiresAt: { gt: new Date() } }] },
+      select: { userId: true }, distinct: ['userId'],
+    });
+    const userIds = bookings.flatMap((booking) => booking.userId === null ? [] : [booking.userId]);
+    await transaction.notification.createMany({ data: userIds.map((userId) => ({
+      userId, message: `Рейс ${item.flightNumber}: статус изменён на «${statusLabels[status]}».`,
+    })) });
+    return { item, userIds };
+  }, transactionOptions);
+  notifyFlightChanged(id);
+  for (const userId of userIds) notifyUser(userId);
+  return item;
 }
 
 export function createFlight(data: FlightInput) {
@@ -87,8 +108,8 @@ export function createFlight(data: FlightInput) {
   }, transactionOptions);
 }
 
-export function updateFlight(id: number, data: Partial<FlightInput>) {
-  return prisma.$transaction(async (transaction) => {
+export async function updateFlight(id: number, data: Partial<FlightInput>) {
+  const item = await prisma.$transaction(async (transaction) => {
     const current = await transaction.flight.findUniqueOrThrow({ where: { id } });
     const next = { ...current, ...data };
     const aircraft = await validateSchedule(transaction, next);
@@ -109,13 +130,16 @@ export function updateFlight(id: number, data: Partial<FlightInput>) {
 
     return transaction.flight.update({ where: { id }, data, include: flightInclude });
   }, transactionOptions);
+  notifyFlightChanged(id);
+  return item;
 }
 
-export function deleteFlight(id: number) {
-  return prisma.$transaction(async (transaction) => {
+export async function deleteFlight(id: number) {
+  await prisma.$transaction(async (transaction) => {
     await transaction.flight.findUniqueOrThrow({ where: { id } });
     await assertNoFlightBookings(transaction, id, 'Нельзя удалить рейс с бронированиями или занятыми местами');
     await transaction.flightSeat.deleteMany({ where: { flightId: id } });
     await transaction.flight.delete({ where: { id } });
   }, transactionOptions);
+  notifyFlightChanged(id);
 }

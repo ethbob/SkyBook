@@ -1,4 +1,7 @@
 import express from 'express';
+import { createServer } from 'node:http';
+import { startRealtime } from './notifications/realtime.js';
+import { notificationRoutes } from './notifications/routes.js';
 import { fileURLToPath } from 'node:url';
 import type { ErrorRequestHandler } from 'express';
 import authRoutes from './auth/routes.js';
@@ -27,6 +30,7 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/bookings', requireAuth, bookingRoutes);
 app.use('/api/guest-bookings', guestBookingRoutes);
 app.use('/api/account/passengers', requireAuth, savedPassengerRoutes);
@@ -61,7 +65,9 @@ const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
 };
 app.use(handleError);
 
-app.listen(port, production ? '0.0.0.0' : '127.0.0.1', () => {
+const server = createServer(app);
+startRealtime(server);
+server.listen(port, production ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`SkyBook API is running on http://localhost:${port}`);
   startBookingExpiry();
   startCheckoutExpiry();

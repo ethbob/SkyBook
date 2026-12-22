@@ -240,3 +240,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .guest-access h3 { margin: 0 0 8px; }
 .guest-link { display: flex; gap: 8px; flex-wrap: wrap; }
 .guest-link input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #b7c8da; border-radius: 6px; }
+
+.notification-count { margin-left: 6px; background: #184d86; color: white; border-radius: 12px; padding: 1px 7px; font-size: .85rem; }
+.notification-banner { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; background: #e7eff9; border: 1px solid #b7c8da; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+.notification-list { display: grid; gap: 12px; }
+.notification-item { padding: 16px; border: 1px solid #dfe6ef; border-radius: 8px; background: white; }
+.notification-item p { margin: 0 0 8px; }
+.notification-item small { color: #526579; display: block; }
+.notification-item button { margin-top: 12px; }
+.notification-unread { border-left: 4px solid #184d86; }

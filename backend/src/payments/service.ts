@@ -4,6 +4,7 @@ import { prisma } from '../db.js';
 import { CatalogConflict } from '../catalog/crud.js';
 import type { BookingAccess } from '../bookings/access.js';
 import { currency, stripe } from './stripe.js';
+import { notifyBookingChanged, notifyFlightChanged } from '../notifications/realtime.js';
 import { processRequestedRefunds } from './refunds.js';
 
 const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -50,7 +51,7 @@ export async function createCheckout(access: BookingAccess, bookingId: number) {
 // Return a decision only after committing all local payment, booking, seat and ticket changes.
 export async function confirmPayment(session: Stripe.Checkout.Session) {
   if (session.livemode || session.payment_status !== 'paid' || session.currency !== currency) return 'ignored';
-  return prisma.$transaction(async (transaction) => {
+  const result = await prisma.$transaction(async (transaction) => {
     const payment = await transaction.payment.findUnique({
       where: { stripePaymentId: session.id }, include: { booking: { include: { passengers: true, flight: true } } },
     });
@@ -66,8 +67,14 @@ export async function confirmPayment(session: Stripe.Checkout.Session) {
     await transaction.flightSeat.updateMany({ where: { status: 'RESERVED', passenger: { bookingId: booking.id } }, data: { status: 'BOOKED' } });
     await transaction.payment.update({ where: { id: payment.id }, data: { status: 'SUCCEEDED', paidAt: now } });
     await transaction.ticket.createMany({ data: booking.passengers.map((passenger) => ({ passengerId: passenger.id, ticketNumber: `SB-${booking.bookingCode}-${passenger.id}` })) });
-    return 'confirmed';
+    return { flightId: booking.flightId, userId: booking.userId };
   }, transactionOptions);
+  if (typeof result === 'object') {
+    notifyFlightChanged(result.flightId);
+    notifyBookingChanged(result.userId);
+    return 'confirmed';
+  }
+  return result;
 }
 
 export async function processCompletedSession(session: Stripe.Checkout.Session) {
