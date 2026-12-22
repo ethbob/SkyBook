@@ -88,6 +88,7 @@ function FlightDetails({ id, passengers, back }: { id: number; passengers: numbe
         <p>Пассажиров: {passengers} · Тариф: {tariff?.name ?? 'не выбран'}</p>
         <p>Места: {selectedSeats.map((seat) => seat.seatNumber).join(', ') || 'не выбраны'}</p>
         <strong>Стоимость перелёта: {total === null ? 'выберите тариф' : priceFormatter.format(total)}</strong>
+        {canSelect && tariff && selectedSeats.length === passengers && <p><Link className="primary-link" to={`/flights/${id}/booking?${new URLSearchParams({ tariff: String(tariff.id), seats: availableSelection.join(',') })}`}>Продолжить оформление</Link></p>}
       </div>
     </section>
   );

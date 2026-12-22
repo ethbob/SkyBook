@@ -6,6 +6,8 @@ import { checkOrigin } from './auth/origin.js';
 import { adminCatalogRoutes, publicCatalogRoutes } from './catalog/routes.js';
 import { adminFlightRoutes } from './flights/routes.js';
 import { publicFlightRoutes } from './flights/public.js';
+import { bookingRoutes } from './bookings/routes.js';
+import { startBookingExpiry } from './bookings/service.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -19,6 +21,7 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/bookings', requireAuth, bookingRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminCatalogRoutes, adminFlightRoutes);
 app.use('/api', publicCatalogRoutes, publicFlightRoutes);
 
@@ -44,4 +47,5 @@ app.use(handleError);
 
 app.listen(port, '127.0.0.1', () => {
   console.log(`SkyBook API is running on http://localhost:${port}`);
+  startBookingExpiry();
 });

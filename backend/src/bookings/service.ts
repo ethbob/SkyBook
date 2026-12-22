@@ -1,0 +1,128 @@
+import { randomInt } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../db.js';
+import { CatalogConflict, CatalogValidationError } from '../catalog/crud.js';
+import type { BookingInput } from './validation.js';
+
+const reservationMinutes = 15;
+const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
+const moneyLimit = new Prisma.Decimal('9999999999.99');
+const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
+
+const bookingSelect = {
+  id: true, bookingCode: true, status: true, totalPrice: true, expiresAt: true, createdAt: true,
+  flight: { select: { id: true, flightNumber: true, departureTime: true, arrivalTime: true,
+    departureAirport: { select: { city: true, airportCode: true } },
+    arrivalAirport: { select: { city: true, airportCode: true } },
+  } },
+  tariff: { select: { name: true } },
+  passengers: { select: { id: true, firstName: true, lastName: true, ticketPrice: true,
+    seat: { select: { seatNumber: true } },
+    bookingServices: { select: { quantity: true, price: true, service: { select: { name: true } } } },
+  }, orderBy: { id: 'asc' } },
+} satisfies Prisma.BookingSelect;
+
+function generateBookingCode() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  return Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
+}
+
+export function listBookings(userId: number) {
+  return prisma.booking.findMany({ where: { userId }, select: bookingSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+}
+
+export function findBooking(userId: number, id: number) {
+  return prisma.booking.findFirst({ where: { id, userId }, select: bookingSelect });
+}
+
+export async function createBooking(userId: number, input: BookingInput) {
+  // Retry only collisions of the randomly generated booking code.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await prisma.$transaction(async (transaction) => {
+        const flight = await transaction.flight.findUnique({ where: { id: input.flightId } });
+        const tariff = await transaction.tariff.findUnique({ where: { id: input.tariffId } });
+        const now = new Date();
+        if (!flight || !tariff) throw new CatalogConflict('Рейс или тариф больше недоступен');
+        if (!['SCHEDULED', 'DELAYED'].includes(flight.status) || flight.departureTime <= now) {
+          throw new CatalogConflict('Бронирование рейса недоступно');
+        }
+        const seatIds = input.passengers.map((passenger) => passenger.seatId);
+        const availableSeats = await transaction.flightSeat.count({ where: { id: { in: seatIds }, flightId: flight.id, status: 'AVAILABLE' } });
+        if (availableSeats !== seatIds.length) throw new CatalogConflict('Одно или несколько мест уже недоступны. Выберите другие места.');
+
+        const serviceIds = [...new Set(input.passengers.flatMap((passenger) => passenger.services.map((service) => service.serviceId)))];
+        const services = await transaction.service.findMany({ where: { id: { in: serviceIds } } });
+        if (services.length !== serviceIds.length) throw new CatalogConflict('Одна или несколько услуг больше недоступны');
+        const flightDate = dateFormat.format(flight.departureTime);
+        const today = dateFormat.format(now);
+        const ticketPrice = flight.basePrice.add(tariff.additionalPrice);
+        let totalPrice = new Prisma.Decimal(0);
+        const passengers = input.passengers.map((passenger, index) => {
+          if (passenger.birthDate > today || passenger.passportExpiryDate < flightDate || passenger.passportExpiryDate < passenger.birthDate) {
+            throw new CatalogValidationError({ passengers: [`Проверьте даты рождения и срока действия паспорта пассажира ${index + 1}`] });
+          }
+          const bookingServices = passenger.services.map((selected) => {
+            const service = services.find((item) => item.id === selected.serviceId)!;
+            totalPrice = totalPrice.add(service.price.mul(selected.quantity));
+            return { serviceId: service.id, quantity: selected.quantity, price: service.price };
+          });
+          totalPrice = totalPrice.add(ticketPrice);
+          return { passenger, bookingServices };
+        });
+        if (totalPrice.gt(moneyLimit)) throw new CatalogValidationError({ passengers: ['Стоимость заказа превышает допустимую сумму'] });
+        const booking = await transaction.booking.create({ data: {
+          bookingCode: generateBookingCode(), userId, flightId: flight.id, tariffId: tariff.id, totalPrice,
+          expiresAt: new Date(now.getTime() + reservationMinutes * 60_000), createdAt: now,
+        } });
+        for (const { passenger, bookingServices } of passengers) {
+          const { seatId, services: _services, birthDate, passportExpiryDate, ...identity } = passenger;
+          const record = await transaction.passenger.create({ data: {
+            ...identity, bookingId: booking.id, birthDate: new Date(birthDate), passportExpiryDate: new Date(passportExpiryDate), ticketPrice,
+            bookingServices: { create: bookingServices },
+          } });
+          const reserved = await transaction.flightSeat.updateMany({
+            where: { id: seatId, flightId: flight.id, status: 'AVAILABLE', passengerId: null },
+            data: { status: 'RESERVED', passengerId: record.id },
+          });
+          if (reserved.count !== 1) throw new CatalogConflict('Место уже недоступно. Выберите другое место.');
+        }
+        return transaction.booking.findUniqueOrThrow({ where: { id: booking.id }, select: bookingSelect });
+      }, transactionOptions);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && Array.isArray(error.meta?.target) && error.meta.target.includes('bookingCode')) continue;
+      throw error;
+    }
+  }
+  throw new CatalogConflict('Не удалось создать код бронирования. Повторите попытку.');
+}
+
+export async function expireBookings() {
+  const expired = await prisma.booking.findMany({ where: { status: 'PENDING', expiresAt: { lte: new Date() } }, select: { id: true } });
+  for (const { id } of expired) {
+    try {
+      await prisma.$transaction(async (transaction) => {
+        const changed = await transaction.booking.updateMany({ where: { id, status: 'PENDING', expiresAt: { lte: new Date() } }, data: { status: 'EXPIRED' } });
+        if (changed.count === 0) return;
+        await transaction.flightSeat.updateMany({
+          where: { status: 'RESERVED', passenger: { bookingId: id } }, data: { status: 'AVAILABLE', passengerId: null },
+        });
+      }, transactionOptions);
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')) throw error;
+      // A concurrent payment or reservation update will be rechecked on the next pass.
+    }
+  }
+}
+
+export function startBookingExpiry() {
+  let running = false;
+  async function check() {
+    if (running) return;
+    running = true;
+    try { await expireBookings(); } catch (error) { console.error('Booking expiry:', error instanceof Error ? error.name : 'Unknown error'); }
+    finally { running = false; }
+  }
+  void check();
+  setInterval(check, 5000).unref();
+}

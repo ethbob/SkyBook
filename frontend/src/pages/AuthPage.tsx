@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login, register } from '../auth/api';
 import { ApiError } from '../api/client';
 import { currentUserKey, useCurrentUser } from '../auth/useCurrentUser';
@@ -14,6 +14,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
   const currentUser = useCurrentUser();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = typeof location.state?.returnTo === 'string' && /^\/flights\/\d+\/booking\?/.test(location.state.returnTo) ? location.state.returnTo : '/account';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,12 +30,12 @@ export default function AuthPage({ mode }: AuthPageProps) {
       await queryClient.cancelQueries({ queryKey: ['admin'] });
       queryClient.removeQueries({ queryKey: ['admin'] });
       queryClient.setQueryData(currentUserKey, user);
-      navigate('/account', { replace: true });
+      navigate(returnTo, { replace: true });
     },
   });
 
   if (currentUser.isPending) return <p>Проверяем сессию…</p>;
-  if (currentUser.data) return <Navigate to="/account" replace />;
+  if (currentUser.data) return <Navigate to={returnTo} replace />;
 
   const fieldErrors = mutation.error instanceof ApiError ? mutation.error.fieldErrors : {};
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -81,7 +83,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
       </form>
       <p className="auth-switch">
         {isRegistration ? 'Уже есть аккаунт? ' : 'Ещё нет аккаунта? '}
-        <Link to={isRegistration ? '/login' : '/register'}>{isRegistration ? 'Войти' : 'Зарегистрироваться'}</Link>
+        <Link to={isRegistration ? '/login' : '/register'} state={location.state}>{isRegistration ? 'Войти' : 'Зарегистрироваться'}</Link>
       </p>
     </section>
   );

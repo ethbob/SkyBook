@@ -200,3 +200,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .booking-summary { margin-top: 20px; }
 .booking-summary h2 { font-size: 1.25rem; margin-top: 0; }
 @media (max-width: 460px) { .seat-section, .booking-summary { padding: 16px; } }
+
+.checkout-page { max-width: 860px; margin: 0 auto; }
+.checkout-passenger { min-width: 0; margin: 20px 0; }
+.checkout-passenger legend { padding: 0 8px; font-size: 1.15rem; font-weight: 600; }
+.checkout-services { display: grid; gap: 12px; }
+.checkout-services label { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.checkout-services label span { display: grid; gap: 3px; }
+.checkout-services small { color: #526579; }
+.checkout-services select { padding: 8px; border: 1px solid #b7c8da; border-radius: 6px; background: white; color: inherit; }
+.booking-passenger { padding: 12px 0; border-top: 1px solid #dfe6ef; }
+.booking-passenger p { margin: 4px 0; color: #526579; }
+.account-bookings { display: grid; gap: 10px; }
+.account-booking { display: grid; gap: 6px; padding: 12px; border: 1px solid #dfe6ef; border-radius: 6px; text-decoration: none; }
+.account-booking span { color: #526579; font-size: .9rem; }
