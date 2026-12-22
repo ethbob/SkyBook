@@ -214,3 +214,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .account-bookings { display: grid; gap: 10px; }
 .account-booking { display: grid; gap: 6px; padding: 12px; border: 1px solid #dfe6ef; border-radius: 6px; text-decoration: none; }
 .account-booking span { color: #526579; font-size: .9rem; }
+
+.booking-cancel { margin-top: 20px; padding-top: 16px; border-top: 1px solid #dfe6ef; }
+.booking-cancel .secondary-button { margin-left: 8px; }

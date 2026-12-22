@@ -44,6 +44,7 @@ export interface Booking {
     arrivalAirport: { city: string; airportCode: string };
   };
   tariff: { name: string };
+  payments: { status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED'; amount: string; paidAt: string | null; refundedAt: string | null; refundRequestedAt: string | null; stripeRefundId: string | null }[];
   passengers: { id: number; firstName: string; lastName: string; ticketPrice: string; ticket: { ticketNumber: string } | null; seat: { seatNumber: string } | null;
     bookingServices: { quantity: number; price: string; service: { name: string } }[] }[];
 }
@@ -74,4 +75,9 @@ export async function getBooking(id: number, signal?: AbortSignal): Promise<Book
 export async function createPayment(id: number): Promise<string> {
   const response = await requestApi(`/bookings/${id}/payment`, { method: 'POST' });
   return (await response.json()).url;
+}
+
+export async function cancelBooking(id: number): Promise<Booking> {
+  const response = await requestApi(`/bookings/${id}/cancel`, { method: 'POST' });
+  return (await response.json()).item;
 }

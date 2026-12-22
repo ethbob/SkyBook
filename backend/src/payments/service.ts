@@ -3,6 +3,7 @@ import type Stripe from 'stripe';
 import { prisma } from '../db.js';
 import { CatalogConflict } from '../catalog/crud.js';
 import { currency, stripe } from './stripe.js';
+import { processRequestedRefunds } from './refunds.js';
 
 const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
 const toCents = (amount: Prisma.Decimal) => amount.mul(100).toNumber();
@@ -105,7 +106,7 @@ export function startCheckoutExpiry() {
   async function check() {
     if (running) return;
     running = true;
-    try { await closeExpiredCheckouts(); } catch (error) { console.error('Stripe expiry:', error instanceof Error ? error.name : 'Unknown error'); }
+    try { await closeExpiredCheckouts(); await processRequestedRefunds(); } catch (error) { console.error('Stripe expiry:', error instanceof Error ? error.name : 'Unknown error'); }
     finally { running = false; }
   }
   void check();

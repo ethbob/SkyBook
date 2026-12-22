@@ -16,6 +16,7 @@ const bookingSelect = {
     arrivalAirport: { select: { city: true, airportCode: true } },
   } },
   tariff: { select: { name: true } },
+  payments: { select: { status: true, amount: true, paidAt: true, refundedAt: true, refundRequestedAt: true, stripeRefundId: true }, orderBy: { id: 'desc' } },
   passengers: { select: { id: true, firstName: true, lastName: true, ticketPrice: true,
     seat: { select: { seatNumber: true } },
     ticket: { select: { ticketNumber: true } },
@@ -96,6 +97,29 @@ export async function createBooking(userId: number, input: BookingInput) {
     }
   }
   throw new CatalogConflict('Не удалось создать код бронирования. Повторите попытку.');
+}
+
+export async function cancelBooking(userId: number, id: number) {
+  return prisma.$transaction(async (transaction) => {
+    const booking = await transaction.booking.findFirst({ where: { id, userId }, include: { payments: true } });
+    if (!booking) return null;
+    if (booking.status === 'PENDING') {
+      await transaction.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
+      await transaction.flightSeat.updateMany({
+        where: { status: 'RESERVED', passenger: { bookingId: id } }, data: { status: 'AVAILABLE', passengerId: null },
+      });
+    } else if (booking.status === 'CONFIRMED') {
+      const payment = booking.payments.find((item) => item.status === 'SUCCEEDED');
+      if (!payment?.stripePaymentId) throw new CatalogConflict('Подтверждённый платёж не найден');
+      // Keep the reservation and tickets valid until Stripe confirms the refund.
+      if (!payment.refundRequestedAt) {
+        await transaction.payment.update({ where: { id: payment.id }, data: { refundRequestedAt: new Date(), stripeRefundId: null } });
+      }
+    } else if (booking.status !== 'CANCELLED') {
+      throw new CatalogConflict('Срок резервирования уже истёк');
+    }
+    return transaction.booking.findUniqueOrThrow({ where: { id }, select: bookingSelect });
+  }, transactionOptions);
 }
 
 export async function expireBookings() {

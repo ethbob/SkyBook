@@ -212,14 +212,16 @@ model BookingService {
 }
 
 model Payment {
-  id              Int           @id @default(autoincrement())
-  bookingId       Int
-  stripePaymentId String?       @unique
-  amount          Decimal       @db.Decimal(12, 2)
-  status          PaymentStatus @default(PENDING)
-  paidAt          DateTime?     @db.Timestamptz(3)
-  refundedAt      DateTime?     @db.Timestamptz(3)
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  id                Int           @id @default(autoincrement())
+  bookingId         Int
+  stripePaymentId   String?       @unique
+  amount            Decimal       @db.Decimal(12, 2)
+  status            PaymentStatus @default(PENDING)
+  paidAt            DateTime?     @db.Timestamptz(3)
+  refundedAt        DateTime?     @db.Timestamptz(3)
+  refundRequestedAt DateTime?     @db.Timestamptz(3)
+  stripeRefundId    String?       @unique
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
