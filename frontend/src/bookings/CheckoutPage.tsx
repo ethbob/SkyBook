@@ -47,7 +47,7 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
         queryClient.invalidateQueries({ queryKey: ['flight-search'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', userId] }),
       ]);
-      navigate(`/account/bookings/${item.id}`, { replace: true });
+      navigate('/account', { replace: true, state: { createdBookingId: item.id } });
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
@@ -119,9 +119,9 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
       </fieldset>)}
       <div className="booking-summary">
         <h2>Итоговая стоимость</h2><strong>{priceFormatter.format(total)}</strong>
-        <p>После оформления места будут зарезервированы на 15 минут.</p>
+        <p>Зарезервируйте места на 15 минут. Оплатить или отменить бронь можно в личном кабинете.</p>
         {booking.isError && <p className="form-error" role="alert">{booking.error instanceof ApiError ? booking.error.message : 'Не удалось оформить бронирование'}. {fields.passengers?.join('. ')}</p>}
-        <button disabled={blocked || booking.isPending}>{booking.isPending ? 'Резервируем места…' : 'Забронировать'}</button>
+        <button disabled={blocked || booking.isPending}>{booking.isPending ? 'Резервируем места…' : 'Зарезервировать на 15 минут'}</button>
       </div>
     </form>
   </section>;

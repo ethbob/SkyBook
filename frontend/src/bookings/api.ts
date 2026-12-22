@@ -44,13 +44,18 @@ export interface Booking {
     arrivalAirport: { city: string; airportCode: string };
   };
   tariff: { name: string };
-  payments: { status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED'; amount: string; paidAt: string | null; refundedAt: string | null; refundRequestedAt: string | null; stripeRefundId: string | null }[];
+  payments: { status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED'; amount: string; paidAt: string | null; refundedAt: string | null; refundRequestedAt: string | null; refundAmount: string | null; stripeRefundId: string | null }[];
   passengers: { id: number; firstName: string; lastName: string; ticketPrice: string; ticket: { ticketNumber: string } | null; seat: { seatNumber: string } | null;
     bookingServices: { quantity: number; price: string; service: { name: string } }[] }[];
 }
 
-export const bookingStatusLabels = { PENDING: 'Ожидает оплаты', CONFIRMED: 'Подтверждён', CANCELLED: 'Отменён', EXPIRED: 'Срок резерва истёк' };
+export const bookingStatusLabels = { PENDING: 'Зарезервировано, ожидает оплаты', CONFIRMED: 'Подтверждён', CANCELLED: 'Отменён', EXPIRED: 'Срок резерва истёк' };
 export const priceFormatter = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' });
+
+export function calculateRefund(amount: string) {
+  const cents = Math.round(Number(amount) * 100);
+  return Math.round(cents * 75 / 100) / 100;
+}
 
 export async function getServices(): Promise<Service[]> {
   const response = await requestApi('/services');

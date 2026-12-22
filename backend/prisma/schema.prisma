@@ -220,6 +220,7 @@ model Payment {
   paidAt            DateTime?     @db.Timestamptz(3)
   refundedAt        DateTime?     @db.Timestamptz(3)
   refundRequestedAt DateTime?     @db.Timestamptz(3)
+  refundAmount      Decimal?      @db.Decimal(12, 2)
   stripeRefundId    String?       @unique
   createdAt         DateTime      @default(now()) @db.Timestamptz(3)
 

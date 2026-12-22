@@ -16,7 +16,7 @@ const bookingSelect = {
     arrivalAirport: { select: { city: true, airportCode: true } },
   } },
   tariff: { select: { name: true } },
-  payments: { select: { status: true, amount: true, paidAt: true, refundedAt: true, refundRequestedAt: true, stripeRefundId: true }, orderBy: { id: 'desc' } },
+  payments: { select: { status: true, amount: true, paidAt: true, refundedAt: true, refundRequestedAt: true, refundAmount: true, stripeRefundId: true }, orderBy: { id: 'desc' } },
   passengers: { select: { id: true, firstName: true, lastName: true, ticketPrice: true,
     seat: { select: { seatNumber: true } },
     ticket: { select: { ticketNumber: true } },
@@ -113,7 +113,11 @@ export async function cancelBooking(userId: number, id: number) {
       if (!payment?.stripePaymentId) throw new CatalogConflict('Подтверждённый платёж не найден');
       // Keep the reservation and tickets valid until Stripe confirms the refund.
       if (!payment.refundRequestedAt) {
-        await transaction.payment.update({ where: { id: payment.id }, data: { refundRequestedAt: new Date(), stripeRefundId: null } });
+        await transaction.payment.update({ where: { id: payment.id }, data: {
+          refundRequestedAt: new Date(),
+          refundAmount: payment.amount.mul('0.75').toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+          stripeRefundId: null,
+        } });
       }
     } else if (booking.status !== 'CANCELLED') {
       throw new CatalogConflict('Срок резервирования уже истёк');

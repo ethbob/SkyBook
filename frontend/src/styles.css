@@ -217,3 +217,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .booking-cancel { margin-top: 20px; padding-top: 16px; border-top: 1px solid #dfe6ef; }
 .booking-cancel .secondary-button { margin-left: 8px; }
+
+.account-home { max-width: 780px; margin: 0 auto; }
+.account-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px; border: 1px solid #dfe6ef; border-radius: 12px; background: white; }
+.account-profile span { color: #526579; overflow-wrap: anywhere; }
+.account-booking { background: white; padding: 18px; }
+.account-booking-heading { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.account-booking .account-booking-action { color: #184d86; font-weight: 600; }
+.account-booking-new { border-color: #428365; }
+.reservation-success, .refund-receipt { padding: 16px; border: 1px solid #b7d3c4; border-radius: 8px; background: #f0faf4; margin: 16px 0; }
+.reservation-success p { margin: 5px 0 0; }
+.refund-receipt h3 { margin: 0 0 12px; }
+.refund-receipt dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; margin: 0 0 10px; }
+.refund-receipt dt { color: #526579; }
+.refund-receipt dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

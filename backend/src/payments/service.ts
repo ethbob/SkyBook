@@ -75,7 +75,7 @@ export async function processCompletedSession(session: Stripe.Checkout.Session) 
   const refund = await stripe.refunds.create({ payment_intent: session.payment_intent }, { idempotencyKey: `skybook-late-refund-${session.id}` });
   const currentRefund = refund.status === 'succeeded' ? refund : await stripe.refunds.retrieve(refund.id);
   if (currentRefund.status !== 'succeeded') throw new Error('Stripe refund is not complete');
-  await prisma.payment.updateMany({ where: { stripePaymentId: session.id, status: { not: 'SUCCEEDED' } }, data: { status: 'REFUNDED', paidAt: new Date(), refundedAt: new Date() } });
+  await prisma.payment.updateMany({ where: { stripePaymentId: session.id, status: { not: 'SUCCEEDED' } }, data: { status: 'REFUNDED', paidAt: new Date(), refundedAt: new Date(), stripeRefundId: currentRefund.id, refundAmount: new Prisma.Decimal(currentRefund.amount).div(100) } });
 }
 
 export async function markSessionExpired(sessionId: string) {

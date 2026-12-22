@@ -12,6 +12,8 @@ export async function processRequestedRefunds() {
   for (const payment of payments) {
     try {
       const requestedAt = payment.refundRequestedAt!;
+      if (!payment.refundAmount) throw new Error('Refund amount missing');
+      const refundAmount = payment.refundAmount.mul(100).toNumber();
       const session = await stripe.checkout.sessions.retrieve(payment.stripePaymentId!);
       if (session.livemode || session.payment_status !== 'paid' || session.currency !== currency ||
         session.amount_total !== payment.amount.mul(100).toNumber() || session.client_reference_id !== String(payment.bookingId) || typeof session.payment_intent !== 'string') {
@@ -25,11 +27,11 @@ export async function processRequestedRefunds() {
         // Reconcile an earlier request whose response may have been lost, even after Stripe's idempotency window.
         const existing = await stripe.refunds.list({ payment_intent: session.payment_intent, limit: 100 });
         refund = existing.data.find((item) => item.metadata?.skybookRequest === requestKey)
-          ?? await stripe.refunds.create({ payment_intent: session.payment_intent, amount: payment.amount.mul(100).toNumber(),
+          ?? await stripe.refunds.create({ payment_intent: session.payment_intent, amount: refundAmount,
             reason: 'requested_by_customer', metadata: { skybookRequest: requestKey } }, { idempotencyKey: requestKey });
         await prisma.payment.updateMany({ where: { id: payment.id, status: 'SUCCEEDED', refundRequestedAt: requestedAt }, data: { stripeRefundId: refund.id } });
       }
-      if (refund.amount !== payment.amount.mul(100).toNumber() || refund.currency !== currency || refund.payment_intent !== session.payment_intent) {
+      if (refund.amount !== refundAmount || refund.currency !== currency || refund.payment_intent !== session.payment_intent) {
         throw new Error('Stripe refund does not match the payment');
       }
       if (refund.status === 'succeeded') {

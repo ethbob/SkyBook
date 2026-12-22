@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useCurrentUser } from '../auth/useCurrentUser';
-import { bookingStatusLabels, cancelBooking, createPayment, getBooking, priceFormatter } from './api';
+import { bookingStatusLabels, calculateRefund, cancelBooking, createPayment, getBooking, priceFormatter } from './api';
 
 export default function BookingPage() {
   const user = useCurrentUser();
@@ -53,6 +53,9 @@ function BookingDetails({ id, userId }: { id: number; userId: number }) {
   const refundPending = payments.some((payment) => payment.status === 'SUCCEEDED' && payment.refundRequestedAt);
   const refundFailed = payments.some((payment) => payment.status === 'SUCCEEDED' && !payment.refundRequestedAt && payment.stripeRefundId);
   const refunded = payments.find((payment) => payment.status === 'REFUNDED');
+  const refundedAmount = refunded?.refundAmount ?? refunded?.amount;
+  const pendingRefund = payments.find((payment) => payment.status === 'SUCCEEDED' && payment.refundRequestedAt);
+  const refundQuote = calculateRefund(item.totalPrice);
   const canCancel = (item.status === 'PENDING' || item.status === 'CONFIRMED') && !refundPending;
   const timer = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
   return <section className="checkout-page">
@@ -60,9 +63,15 @@ function BookingDetails({ id, userId }: { id: number; userId: number }) {
     <h1>Бронирование {item.bookingCode}</h1>
     <div className="booking-summary">
       <h2>{bookingStatusLabels[item.status]}</h2>
-      {refundPending && <p role="status">Возврат средств обрабатывается. Места будут освобождены после подтверждения Stripe.</p>}
+      {refundPending && <p role="status">Возврат {priceFormatter.format(Number(pendingRefund?.refundAmount ?? refundQuote))} обрабатывается. Места будут освобождены после подтверждения Stripe.</p>}
       {refundFailed && <p className="form-error" role="alert">Stripe не подтвердил возврат. Бронирование сохранено, можно повторить отмену.</p>}
-      {refunded && <p role="status">Возврат средств подтверждён: {priceFormatter.format(Number(refunded.amount))}.</p>}
+      {refunded && refundedAmount && <section className="refund-receipt" aria-label="Сведения о возврате">
+        <h3>Возврат подтверждён Stripe</h3>
+        <dl><dt>Оплачено</dt><dd>{priceFormatter.format(Number(refunded.amount))}</dd><dt>Возвращено</dt><dd>{priceFormatter.format(Number(refundedAmount))}</dd><dt>Удержано</dt><dd>{priceFormatter.format(Number(refunded.amount) - Number(refundedAmount))}</dd>
+          {refunded.refundedAt && <><dt>Дата возврата</dt><dd>{new Date(refunded.refundedAt).toLocaleString('ru-RU', { timeZone: 'Europe/Minsk' })}</dd></>}
+          {refunded.stripeRefundId && <><dt>Номер возврата Stripe</dt><dd>{refunded.stripeRefundId}</dd></>}
+        </dl><p className="flight-hint">Тестовый возврат на исходную карту.</p>
+      </section>}
       {params.get('payment') === 'success' && item.status === 'PENDING' && <p role="status">Ожидаем подтверждение платежа от Stripe…</p>}
       {params.get('payment') === 'cancelled' && item.status === 'PENDING' && <p>Вы вернулись со страницы оплаты. Резерв действует до окончания таймера.</p>}
       {item.status === 'PENDING' && <p>До окончания резервирования: <strong>{timer}</strong></p>}
@@ -76,12 +85,12 @@ function BookingDetails({ id, userId }: { id: number; userId: number }) {
       {item.status === 'PENDING' && remaining > 0 && <>
         <p className="flight-hint">Тестовая оплата через Stripe.</p>
         {payment.isError && <p className="form-error" role="alert">{payment.error instanceof ApiError ? payment.error.message : 'Не удалось открыть страницу оплаты'}</p>}
-        <button disabled={payment.isPending || cancellation.isPending || confirmCancel} onClick={() => payment.mutate()}>{payment.isPending ? 'Открываем Stripe…' : 'Оплатить'}</button>
+        <button disabled={payment.isPending || cancellation.isPending || confirmCancel} onClick={() => payment.mutate()}>{payment.isPending ? 'Открываем Stripe…' : 'Оплатить через Stripe'}</button>
       </>}
       {canCancel && <div className="booking-cancel">
         {cancellation.isError && <p className="form-error" role="alert">{cancellation.error instanceof ApiError ? cancellation.error.message : 'Не удалось отменить бронирование'}</p>}
         {confirmCancel ? <div role="group" aria-label="Подтверждение отмены">
-          <p>Отменить бронирование? {item.status === 'CONFIRMED' ? 'Stripe вернёт полную стоимость заказа, после чего места будут освобождены.' : 'Зарезервированные места будут освобождены.'}</p>
+          <p>Отменить бронирование? {item.status === 'CONFIRMED' ? `Stripe вернёт 75% оплаченной суммы (${priceFormatter.format(refundQuote)}). Удерживается ${priceFormatter.format(Number(item.totalPrice) - refundQuote)}. После подтверждения возврата места будут освобождены.` : 'Зарезервированные места будут освобождены.'}</p>
           <button type="button" className="danger-button" disabled={cancellation.isPending} onClick={() => cancellation.mutate()}>{cancellation.isPending ? 'Отменяем…' : 'Подтвердить отмену'}</button>
           <button type="button" className="secondary-button" disabled={cancellation.isPending} onClick={() => setConfirmCancel(false)}>Оставить бронирование</button>
         </div> : <button type="button" className="delete-button" disabled={payment.isPending} onClick={() => setConfirmCancel(true)}>Отменить бронирование</button>}
