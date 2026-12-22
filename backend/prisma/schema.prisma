@@ -33,6 +33,12 @@ enum SeatStatus {
   BOOKED
 }
 
+enum TicketEmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum PaymentStatus {
   PENDING
   SUCCEEDED
@@ -139,6 +145,9 @@ model Booking {
   status      BookingStatus @default(PENDING)
   expiresAt   DateTime?     @db.Timestamptz(3)
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  ticketEmailStatus TicketEmailStatus?
+  ticketEmailFirstAttemptAt DateTime? @db.Timestamptz(3)
+  ticketEmailLastAttemptAt DateTime? @db.Timestamptz(3)
 
   user       User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
   flight     Flight      @relation(fields: [flightId], references: [id], onDelete: Restrict)
@@ -150,6 +159,7 @@ model Booking {
   @@index([flightId])
   @@index([tariffId])
   @@index([status, expiresAt])
+  @@index([ticketEmailStatus, ticketEmailLastAttemptAt])
   @@map("bookings")
 }
 

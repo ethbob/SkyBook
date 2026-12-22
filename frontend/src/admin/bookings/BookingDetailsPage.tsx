@@ -37,6 +37,7 @@ export default function BookingDetailsPage() {
         <dt>Прилёт</dt><dd>{formatDate(item.flight.arrivalTime)}</dd>
         <dt>Тариф</dt><dd>{item.tariff.name}</dd>
         <dt>Итоговая стоимость</dt><dd>{formatMoney(item.totalPrice)}</dd>
+        {item.ticketEmailStatus && <><dt>Письмо с билетами</dt><dd>{{ PENDING: 'Ожидает отправки', SENT: 'Передано почтовому сервису', FAILED: 'Ошибка отправки' }[item.ticketEmailStatus]}</dd></>}
       </dl>
     </div>
     <div className="booking-summary">

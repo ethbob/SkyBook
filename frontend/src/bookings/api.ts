@@ -31,6 +31,7 @@ export interface Booking {
   totalPrice: string;
   expiresAt: string | null;
   createdAt: string;
+  ticketEmailStatus: 'PENDING' | 'SENT' | 'FAILED' | null;
   flight: {
     id: number;
     flightNumber: string;
@@ -94,4 +95,16 @@ export async function createPayment(id: number, guestToken?: string): Promise<st
 export async function cancelBooking(id: number, guestToken?: string): Promise<Booking> {
   const response = await requestApi(`${bookingPath(id, guestToken)}/cancel`, { method: 'POST', headers: guestHeaders(guestToken) });
   return (await response.json()).item;
+}
+
+export async function downloadTickets(id: number, bookingCode: string, guestToken?: string) {
+  const response = await requestApi(`${bookingPath(id, guestToken)}/tickets`, { headers: guestHeaders(guestToken) });
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `SkyBook-${bookingCode}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

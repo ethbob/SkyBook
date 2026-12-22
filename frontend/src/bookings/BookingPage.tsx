@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useCurrentUser } from '../auth/useCurrentUser';
-import { bookingStatusLabels, calculateRefund, cancelBooking, createPayment, getBooking, priceFormatter } from './api';
+import { bookingStatusLabels, calculateRefund, cancelBooking, createPayment, downloadTickets, getBooking, priceFormatter } from './api';
 
 export default function BookingPage() {
   const user = useCurrentUser();
@@ -46,11 +46,12 @@ function BookingDetails({ id, userId, guestToken, emailSent }: { id: number; use
     queryKey, queryFn: ({ signal }) => getBooking(id, signal, guestToken),
     refetchInterval: (query) => {
       const booking = query.state.data;
-      return booking?.status === 'PENDING' || booking?.payments?.some((payment) => payment.status === 'SUCCEEDED' && payment.refundRequestedAt) ||
+      return booking?.status === 'PENDING' || (booking?.status === 'CONFIRMED' && booking.ticketEmailStatus === 'PENDING') || booking?.payments?.some((payment) => payment.status === 'SUCCEEDED' && payment.refundRequestedAt) ||
         (booking?.status === 'CANCELLED' && booking.payments?.some((payment) => payment.status === 'PENDING')) ? 3000 : false;
     },
   });
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const ticketDownload = useMutation({ mutationFn: (code: string) => downloadTickets(id, code, guestToken) });
   const cancellation = useMutation({
     mutationFn: () => cancelBooking(id, guestToken),
     onSuccess: async (item) => {
@@ -120,6 +121,13 @@ function BookingDetails({ id, userId, guestToken, emailSent }: { id: number; use
         {payment.isError && <p className="form-error" role="alert">{payment.error instanceof ApiError ? payment.error.message : 'Не удалось открыть страницу оплаты'}</p>}
         <button disabled={payment.isPending || cancellation.isPending || confirmCancel} onClick={() => payment.mutate()}>{payment.isPending ? 'Открываем Stripe…' : 'Оплатить через Stripe'}</button>
       </>}
+      {item.status === 'CONFIRMED' && <div className="ticket-download">
+        <button type="button" className="secondary-button" disabled={ticketDownload.isPending} onClick={() => ticketDownload.mutate(item.bookingCode)}>{ticketDownload.isPending ? 'Готовим билеты…' : 'Скачать билеты PDF'}</button>
+        {item.ticketEmailStatus === 'SENT' && <p role="status">Письмо с билетами передано почтовому сервису.</p>}
+        {item.ticketEmailStatus === 'PENDING' && <p role="status">Письмо с билетами ожидает отправки.</p>}
+        {item.ticketEmailStatus === 'FAILED' && <p role="alert">Не удалось отправить письмо. Билеты доступны для скачивания.</p>}
+        {ticketDownload.isError && <p className="form-error" role="alert">{ticketDownload.error instanceof ApiError ? ticketDownload.error.message : 'Не удалось скачать билеты'}</p>}
+      </div>}
       {canCancel && <div className="booking-cancel">
         {cancellation.isError && <p className="form-error" role="alert">{cancellation.error instanceof ApiError ? cancellation.error.message : 'Не удалось отменить бронирование'}</p>}
         {confirmCancel ? <div role="group" aria-label="Подтверждение отмены">

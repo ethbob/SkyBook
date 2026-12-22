@@ -6,6 +6,7 @@ import { createGuestToken, getGuestAccess, hashGuestToken } from './access.js';
 import { guestBookingLink, sendGuestBookingEmail } from '../mail/guestBooking.js';
 import { createCheckout } from '../payments/service.js';
 import { stripe } from '../payments/stripe.js';
+import { generateTicketPdf } from '../tickets/pdf.js';
 
 export const bookingRoutes = Router();
 export const guestBookingRoutes = Router();
@@ -45,7 +46,7 @@ guestBookingRoutes.post('/', async (request, response) => {
   const { email, booking } = result.data;
   const item = await createBooking({ userId: null, guestEmail: email, guestAccessTokenHash: hashGuestToken(token) }, booking);
   const link = guestBookingLink(item.id, token);
-  const emailSent = await sendGuestBookingEmail(email, item.bookingCode, link);
+  const emailSent = await sendGuestBookingEmail(email, item.id, item.bookingCode, link);
   response.status(201).json({ item, token, emailSent });
 });
 
@@ -72,6 +73,25 @@ bookingActions.get('/:id', async (request, response) => {
     return;
   }
   response.json({ item });
+});
+
+bookingActions.get('/:id/tickets', async (request, response) => {
+  const id = parseId(request.params.id);
+  if (id === null) {
+    response.status(400).json({ message: 'Некорректный идентификатор бронирования' });
+    return;
+  }
+  const item = await findBooking(response.locals.bookingAccess!, id);
+  if (!item) {
+    response.status(404).json({ message: 'Бронирование не найдено' });
+    return;
+  }
+  if (item.status !== 'CONFIRMED') {
+    response.status(409).json({ message: 'Электронные билеты доступны после подтверждения оплаты' });
+    return;
+  }
+  const pdf = await generateTicketPdf(item);
+  response.attachment(`SkyBook-${item.bookingCode}.pdf`).type('application/pdf').send(pdf);
 });
 
 bookingActions.post('/:id/payment', async (request, response) => {

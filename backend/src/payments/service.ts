@@ -63,7 +63,7 @@ export async function confirmPayment(session: Stripe.Checkout.Session) {
       && ['SCHEDULED', 'DELAYED'].includes(booking.flight.status) && booking.flight.departureTime > now;
     const reservedSeats = await transaction.flightSeat.count({ where: { status: 'RESERVED', passenger: { bookingId: booking.id } } });
     if (!active || reservedSeats !== booking.passengers.length) return 'refund';
-    await transaction.booking.update({ where: { id: booking.id }, data: { status: 'CONFIRMED' } });
+    await transaction.booking.update({ where: { id: booking.id }, data: { status: 'CONFIRMED', ticketEmailStatus: 'PENDING' } });
     await transaction.flightSeat.updateMany({ where: { status: 'RESERVED', passenger: { bookingId: booking.id } }, data: { status: 'BOOKED' } });
     await transaction.payment.update({ where: { id: payment.id }, data: { status: 'SUCCEEDED', paidAt: now } });
     await transaction.ticket.createMany({ data: booking.passengers.map((passenger) => ({ passengerId: passenger.id, ticketNumber: `SB-${booking.bookingCode}-${passenger.id}` })) });
