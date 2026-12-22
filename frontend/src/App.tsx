@@ -7,6 +7,8 @@ import AccountPage from './pages/AccountPage';
 import AdminLayout from './admin/AdminLayout';
 import CatalogPage from './admin/CatalogPage';
 import FlightsPage from './admin/flights/FlightsPage';
+import SearchPage from './flights/SearchPage';
+import SearchForm from './flights/SearchForm';
 
 function Layout() {
   const currentUser = useCurrentUser();
@@ -55,12 +57,11 @@ function Layout() {
 }
 
 function HomePage() {
-  const user = useCurrentUser();
   return (
     <section className="home-page">
       <h1>SkyBook</h1>
       <p>Бронирование рейсов и услуг авиакомпании</p>
-      {user.data ? <Link className="primary-link" to="/account">Личный кабинет</Link> : <Link className="primary-link" to="/login">Войти в аккаунт</Link>}
+      <SearchForm />
     </section>
   );
 }
@@ -70,6 +71,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="flights" element={<SearchPage />} />
         <Route path="login" element={<AuthPage key="login" mode="login" />} />
         <Route path="register" element={<AuthPage key="register" mode="register" />} />
         <Route path="account" element={<AccountPage />} />

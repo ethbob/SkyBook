@@ -151,3 +151,27 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .admin-navigation nav { display: flex; flex-wrap: wrap; }
   .catalog-fields { grid-template-columns: 1fr; }
 }
+
+.search-form { padding: 22px; background: white; border: 1px solid #dfe6ef; border-radius: 12px; }
+.search-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.search-fields label { display: flex; flex-direction: column; min-width: 0; gap: 6px; font-weight: 600; }
+.search-fields input, .search-fields select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #b7c8da; border-radius: 6px; color: inherit; background: white; font-weight: 400; }
+.search-filters button + button { margin-left: 8px; }
+.flight-results { display: grid; gap: 14px; margin-top: 20px; }
+.flight-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; background: white; border: 1px solid #dfe6ef; border-radius: 12px; padding: 22px; }
+.result-header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; color: #526579; }
+.result-route { display: flex; align-items: center; gap: 18px; }
+.result-route div, .result-price { display: grid; gap: 5px; }
+.result-price { text-align: right; }
+.result-route strong, .result-price strong { font-size: 1.15rem; }
+.result-route span, .result-price span { color: #526579; font-size: 0.9rem; }
+.route-arrow { font-size: 1.5rem; }
+@media (max-width: 760px) {
+  .search-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flight-result { grid-template-columns: 1fr; }
+  .result-price { text-align: left; }
+}
+@media (max-width: 460px) {
+  .search-fields { grid-template-columns: 1fr; }
+  .result-route { flex-wrap: wrap; }
+}
