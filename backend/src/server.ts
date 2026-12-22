@@ -11,6 +11,7 @@ import { adminCatalogRoutes, publicCatalogRoutes } from './catalog/routes.js';
 import { adminFlightRoutes } from './flights/routes.js';
 import { publicFlightRoutes } from './flights/public.js';
 import { bookingRoutes, guestBookingRoutes } from './bookings/routes.js';
+import { adminBookingRoutes } from './bookings/admin.js';
 import { savedPassengerRoutes } from './passengers/routes.js';
 import { startBookingExpiry } from './bookings/service.js';
 import { stripeWebhook } from './payments/webhook.js';
@@ -34,7 +35,7 @@ app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/bookings', requireAuth, bookingRoutes);
 app.use('/api/guest-bookings', guestBookingRoutes);
 app.use('/api/account/passengers', requireAuth, savedPassengerRoutes);
-app.use('/api/admin', requireAuth, requireAdmin, adminCatalogRoutes, adminFlightRoutes);
+app.use('/api/admin', requireAuth, requireAdmin, adminCatalogRoutes, adminFlightRoutes, adminBookingRoutes);
 app.use('/api', publicCatalogRoutes, publicFlightRoutes);
 
 app.use('/api', (_request, response) => {

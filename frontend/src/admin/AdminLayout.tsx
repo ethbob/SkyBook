@@ -30,6 +30,7 @@ export default function AdminLayout() {
         <h2>Управление</h2>
         <nav>
           <NavLink to="/admin/flights">Рейсы</NavLink>
+          <NavLink to="/admin/bookings">Бронирования</NavLink>
           {Object.entries(catalogs).map(([resource, config]) => (
             <NavLink key={resource} to={`/admin/${resource}`}>{config.title}</NavLink>
           ))}

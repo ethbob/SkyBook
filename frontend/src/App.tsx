@@ -7,6 +7,8 @@ import AccountPage from './pages/AccountPage';
 import AdminLayout from './admin/AdminLayout';
 import CatalogPage from './admin/CatalogPage';
 import FlightsPage from './admin/flights/FlightsPage';
+import BookingsPage from './admin/bookings/BookingsPage';
+import BookingDetailsPage from './admin/bookings/BookingDetailsPage';
 import SearchPage from './flights/SearchPage';
 import SearchForm from './flights/SearchForm';
 import FlightPage from './flights/FlightPage';
@@ -105,6 +107,8 @@ export default function App() {
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="flights" replace />} />
           <Route path="flights" element={<FlightsPage />} />
+          <Route path="bookings" element={<BookingsPage />} />
+          <Route path="bookings/:id" element={<BookingDetailsPage />} />
           <Route path="airports" element={<CatalogPage key="airports" resource="airports" />} />
           <Route path="aircrafts" element={<CatalogPage key="aircrafts" resource="aircrafts" />} />
           <Route path="tariffs" element={<CatalogPage key="tariffs" resource="tariffs" />} />

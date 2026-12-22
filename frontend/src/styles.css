@@ -249,3 +249,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .notification-item small { color: #526579; display: block; }
 .notification-item button { margin-top: 12px; }
 .notification-unread { border-left: 4px solid #184d86; }
+
+.admin-booking-filters { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; }
+.admin-booking-table td:last-child { min-width: 90px; }
+.booking-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; }
+.admin-booking-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px 16px; margin: 0; }
+.admin-booking-facts dt { color: #526579; }
+.admin-booking-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 740px) { .admin-booking-filters { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .admin-booking-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; } .admin-booking-facts dd { margin-bottom: 10px; } }

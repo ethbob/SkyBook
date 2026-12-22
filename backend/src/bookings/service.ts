@@ -11,7 +11,7 @@ const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Se
 const moneyLimit = new Prisma.Decimal('9999999999.99');
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
 
-const bookingSelect = {
+export const bookingSelect = {
   id: true, bookingCode: true, guestEmail: true, status: true, totalPrice: true, expiresAt: true, createdAt: true,
   flight: { select: { id: true, flightNumber: true, departureTime: true, arrivalTime: true,
     departureAirport: { select: { city: true, airportCode: true } },
