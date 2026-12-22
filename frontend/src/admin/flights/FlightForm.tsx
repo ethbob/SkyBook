@@ -132,7 +132,7 @@ export default function FlightForm({ editor, airports, aircrafts, saving, error,
             {fieldError('arrivalTime')}
           </label>
           <label>
-            Базовая стоимость
+            Базовая стоимость (USD)
             <input type="number" min="0" step="0.01" required disabled={saving} value={values.basePrice} onChange={(event) => onChange('basePrice', event.target.value)} />
             {fieldError('basePrice')}
           </label>

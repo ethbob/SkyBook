@@ -6,7 +6,7 @@ import { searchFlights } from './api';
 import SearchForm from './SearchForm';
 
 const timeFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Minsk', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const priceFormatter = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceFormatter = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' });
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams();
@@ -33,7 +33,7 @@ export default function SearchPage() {
         <h2>Результаты поиска</h2>
         <form className="search-form search-filters" key={query} onSubmit={applyFilters}>
           <div className="search-fields">
-            <label>Цена до<input name="maxPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={params.get('maxPrice') ?? ''} /></label>
+            <label>Цена до (USD)<input name="maxPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={params.get('maxPrice') ?? ''} /></label>
             <label>Вылет с<input name="departureFrom" type="time" defaultValue={params.get('departureFrom') ?? ''} /></label>
             <label>Вылет до<input name="departureTo" type="time" defaultValue={params.get('departureTo') ?? ''} /></label>
             <label>Сортировка<select name="sort" defaultValue={params.get('sort') ?? 'departure-asc'}>

@@ -6,7 +6,7 @@ import { getFlight, getFlightSeats, getTariffs } from './api';
 import SeatSelection from './SeatSelection';
 
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Minsk', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-const priceFormatter = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceFormatter = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' });
 const statusLabels = { SCHEDULED: 'По расписанию', DELAYED: 'Задержан', BOARDING: 'Посадка', DEPARTED: 'Вылетел', CANCELLED: 'Отменён' };
 
 export default function FlightPage() {

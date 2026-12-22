@@ -44,12 +44,12 @@ export interface Booking {
     arrivalAirport: { city: string; airportCode: string };
   };
   tariff: { name: string };
-  passengers: { id: number; firstName: string; lastName: string; ticketPrice: string; seat: { seatNumber: string } | null;
+  passengers: { id: number; firstName: string; lastName: string; ticketPrice: string; ticket: { ticketNumber: string } | null; seat: { seatNumber: string } | null;
     bookingServices: { quantity: number; price: string; service: { name: string } }[] }[];
 }
 
 export const bookingStatusLabels = { PENDING: 'Ожидает оплаты', CONFIRMED: 'Подтверждён', CANCELLED: 'Отменён', EXPIRED: 'Срок резерва истёк' };
-export const priceFormatter = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const priceFormatter = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'USD' });
 
 export async function getServices(): Promise<Service[]> {
   const response = await requestApi('/services');
@@ -69,4 +69,9 @@ export async function getBookings(signal?: AbortSignal): Promise<Booking[]> {
 export async function getBooking(id: number, signal?: AbortSignal): Promise<Booking> {
   const response = await requestApi(`/bookings/${id}`, { signal });
   return (await response.json()).item;
+}
+
+export async function createPayment(id: number): Promise<string> {
+  const response = await requestApi(`/bookings/${id}/payment`, { method: 'POST' });
+  return (await response.json()).url;
 }

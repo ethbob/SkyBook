@@ -8,12 +8,15 @@ import { adminFlightRoutes } from './flights/routes.js';
 import { publicFlightRoutes } from './flights/public.js';
 import { bookingRoutes } from './bookings/routes.js';
 import { startBookingExpiry } from './bookings/service.js';
+import { stripeWebhook } from './payments/webhook.js';
+import { startCheckoutExpiry } from './payments/service.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 
 app.disable('x-powered-by');
 app.use(checkOrigin);
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
 app.use(express.json({ limit: '32kb' }));
 
 app.get('/api/health', (_request, response) => {
@@ -48,4 +51,5 @@ app.use(handleError);
 app.listen(port, '127.0.0.1', () => {
   console.log(`SkyBook API is running on http://localhost:${port}`);
   startBookingExpiry();
+  startCheckoutExpiry();
 });

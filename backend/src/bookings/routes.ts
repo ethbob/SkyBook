@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { handleCatalogError, parseId } from '../catalog/crud.js';
 import { createBooking, findBooking, listBookings } from './service.js';
 import { bookingSchema } from './validation.js';
+import { createCheckout } from '../payments/service.js';
 
 export const bookingRoutes = Router();
 bookingRoutes.use((_request, response, next) => {
@@ -34,5 +35,18 @@ bookingRoutes.post('/', async (request, response) => {
     return;
   }
   response.status(201).json({ item: await createBooking(response.locals.user!.id, result.data) });
+});
+bookingRoutes.post('/:id/payment', async (request, response) => {
+  const id = parseId(request.params.id);
+  if (id === null) {
+    response.status(400).json({ message: 'Некорректный идентификатор бронирования' });
+    return;
+  }
+  const url = await createCheckout(response.locals.user!.id, id);
+  if (!url) {
+    response.status(404).json({ message: 'Бронирование не найдено' });
+    return;
+  }
+  response.json({ url });
 });
 bookingRoutes.use(handleCatalogError);

@@ -18,6 +18,7 @@ const bookingSelect = {
   tariff: { select: { name: true } },
   passengers: { select: { id: true, firstName: true, lastName: true, ticketPrice: true,
     seat: { select: { seatNumber: true } },
+    ticket: { select: { ticketNumber: true } },
     bookingServices: { select: { quantity: true, price: true, service: { select: { name: true } } } },
   }, orderBy: { id: 'asc' } },
 } satisfies Prisma.BookingSelect;

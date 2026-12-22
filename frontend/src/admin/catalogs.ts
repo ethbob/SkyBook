@@ -38,7 +38,7 @@ export const catalogs = {
     fields: [
       { key: 'name', label: 'Название', kind: 'text', maxLength: 150 },
       { key: 'description', label: 'Описание', kind: 'textarea', maxLength: 1000 },
-      { key: 'additionalPrice', label: 'Доплата', kind: 'price', min: 0 },
+      { key: 'additionalPrice', label: 'Доплата (USD)', kind: 'price', min: 0 },
       { key: 'includedBaggageKg', label: 'Багаж, кг', kind: 'integer', min: 0 },
     ],
   },
@@ -47,7 +47,7 @@ export const catalogs = {
     fields: [
       { key: 'name', label: 'Название', kind: 'text', maxLength: 150 },
       { key: 'description', label: 'Описание', kind: 'textarea', maxLength: 1000 },
-      { key: 'price', label: 'Стоимость', kind: 'price', min: 0 },
+      { key: 'price', label: 'Стоимость (USD)', kind: 'price', min: 0 },
     ],
   },
 } satisfies Record<string, CatalogConfig>;

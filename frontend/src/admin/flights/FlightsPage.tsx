@@ -12,7 +12,7 @@ const columns = [
   { key: 'departureTime', label: 'Вылет' },
   { key: 'arrivalTime', label: 'Прилёт' },
   { key: 'aircraft', label: 'Самолёт' },
-  { key: 'price', label: 'Цена' },
+  { key: 'price', label: 'Цена (USD)' },
   { key: 'seats', label: 'Места' },
   { key: 'status', label: 'Статус' },
 ] as const;
