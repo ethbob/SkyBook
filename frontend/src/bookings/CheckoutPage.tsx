@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useCurrentUser } from '../auth/useCurrentUser';
 import { getFlight, getFlightSeats, getTariffs } from '../flights/api';
-import { createBooking, getCountries, getServices, priceFormatter, type PassengerInput } from './api';
+import { emptyIdentity, getSavedPassengers, passengerIdentity } from '../passengers/api';
+import PassengerIdentityFields from '../passengers/PassengerIdentityFields';
+import { createBooking, createGuestBooking, getCountries, getServices, priceFormatter, type PassengerInput } from './api';
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
 const validId = (id: number) => Number.isInteger(id) && id > 0 && id <= 2147483647;
@@ -19,14 +21,13 @@ export default function CheckoutPage() {
   const seatIds = (params.get('seats') ?? '').split(',').map(Number);
   if (user.isPending) return <p>Проверяем сессию…</p>;
   if (user.isError) return <p className="form-error" role="alert">Не удалось проверить сессию. <button onClick={() => user.refetch()}>Повторить</button></p>;
-  if (!user.data) return <Navigate to="/login" state={{ returnTo: location.pathname + location.search }} replace />;
   if (!validId(flightId) || !validId(tariffId) || seatIds.length > 9 || !seatIds.every(validId) || new Set(seatIds).size !== seatIds.length) {
     return <p className="form-error" role="alert">Проверьте выбранный рейс, тариф и места. <Link to="/">Вернуться к поиску</Link></p>;
   }
-  return <CheckoutForm key={`${user.data.id}-${flightId}-${tariffId}-${seatIds.join(',')}`} flightId={flightId} tariffId={tariffId} seatIds={seatIds} userId={user.data.id} />;
+  return <CheckoutForm key={`${user.data?.id ?? 'guest'}-${flightId}-${tariffId}-${seatIds.join(',')}`} flightId={flightId} tariffId={tariffId} seatIds={seatIds} userId={user.data?.id} returnTo={location.pathname + location.search} />;
 }
 
-function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: number; tariffId: number; seatIds: number[]; userId: number }) {
+function CheckoutForm({ flightId, tariffId, seatIds, userId, returnTo }: { flightId: number; tariffId: number; seatIds: number[]; userId?: number; returnTo: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const flight = useQuery({ queryKey: ['flight', flightId], queryFn: ({ signal }) => getFlight(flightId, signal) });
@@ -34,20 +35,27 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
   const tariffs = useQuery({ queryKey: ['tariffs'], queryFn: getTariffs });
   const services = useQuery({ queryKey: ['services'], queryFn: getServices });
   const countries = useQuery({ queryKey: ['countries'], queryFn: getCountries, staleTime: Infinity });
+  const saved = useQuery({ queryKey: ['saved-passengers', userId], queryFn: ({ signal }) => getSavedPassengers(signal), enabled: userId !== undefined });
+  const [email, setEmail] = useState('');
+  const [selectedProfiles, setSelectedProfiles] = useState<Record<number, number>>({});
   const [passengers, setPassengers] = useState<PassengerInput[]>(() => seatIds.map((seatId) => ({
-    firstName: '', lastName: '', birthDate: '', passportNumber: '', nationality: '', passportExpiryDate: '', seatId, services: [],
+    ...emptyIdentity, seatId, services: [],
   })));
   const back = `/flights/${flightId}?passengers=${seatIds.length}`;
   const booking = useMutation({
-    mutationFn: () => createBooking({ flightId, tariffId, passengers }),
-    onSuccess: async (item) => {
+    mutationFn: async () => {
+      const input = { flightId, tariffId, passengers };
+      return userId === undefined ? createGuestBooking(email, input) : { item: await createBooking(input), token: undefined, emailSent: undefined };
+    },
+    onSuccess: async ({ item, token, emailSent }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['flight-seats', flightId] }),
         queryClient.invalidateQueries({ queryKey: ['flight', flightId] }),
         queryClient.invalidateQueries({ queryKey: ['flight-search'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', userId] }),
       ]);
-      navigate('/account', { replace: true, state: { createdBookingId: item.id } });
+      if (token) navigate(`/guest-bookings/${item.id}#token=${token}`, { replace: true, state: { emailSent } });
+      else navigate('/account', { replace: true, state: { createdBookingId: item.id } });
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
@@ -89,19 +97,26 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
     <p>{details.flightNumber} · {details.departureAirport.city} → {details.arrivalAirport.city} · {tariff?.name ?? 'Тариф недоступен'}</p>
     {blocked && <p className="form-error" role="alert">Рейс, тариф, услуги или выбранные места больше недоступны. <Link to={back}>Изменить выбор</Link></p>}
     <form onSubmit={submit}>
+      {userId === undefined && <section className="catalog-form guest-contact">
+        <h2>Бронирование без регистрации</h2>
+        <p>Укажите электронную почту для письма с подтверждением брони и защищённой ссылкой.</p>
+        <div className="catalog-fields"><label>Электронная почта<input type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={booking.isPending} autoComplete="email" /></label></div>
+        <p className="flight-hint">Уже есть аккаунт? <Link to="/login" state={{ returnTo }}>Войдите</Link>, чтобы использовать сохранённых пассажиров.</p>
+      </section>}
+      {userId !== undefined && saved.isError && <p className="form-error" role="alert">Не удалось загрузить сохранённых пассажиров. Данные можно заполнить вручную.</p>}
       {passengers.map((passenger, index) => <fieldset className="catalog-form checkout-passenger" key={passenger.seatId} disabled={booking.isPending || blocked}>
         <legend>Пассажир {index + 1} · Место {map.find((seat) => seat.id === passenger.seatId)?.seatNumber ?? 'недоступно'}</legend>
-        <div className="catalog-fields">
-          <label>Имя как в паспорте<input required maxLength={80} value={passenger.firstName} onChange={(e) => updatePassenger(index, { firstName: e.target.value })} /></label>
-          <label>Фамилия как в паспорте<input required maxLength={80} value={passenger.lastName} onChange={(e) => updatePassenger(index, { lastName: e.target.value })} /></label>
-          <label>Дата рождения<input type="date" required max={dateFormat.format(new Date())} value={passenger.birthDate} onChange={(e) => updatePassenger(index, { birthDate: e.target.value })} /></label>
-          <label>Гражданство<select required value={passenger.nationality} onChange={(e) => updatePassenger(index, { nationality: e.target.value })}>
-            <option value="">Выберите страну</option>
-            {countries.data?.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-          </select></label>
-          <label>Номер паспорта<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9]{3,30}" value={passenger.passportNumber} onChange={(e) => updatePassenger(index, { passportNumber: e.target.value.toUpperCase() })} /></label>
-          <label>Срок действия паспорта<input type="date" required min={dateFormat.format(new Date(details.departureTime))} value={passenger.passportExpiryDate} onChange={(e) => updatePassenger(index, { passportExpiryDate: e.target.value })} /></label>
-        </div>
+        {saved.data && saved.data.length > 0 && <div className="catalog-fields saved-passenger-select"><label>Сохранённый пассажир
+          <select value={selectedProfiles[passenger.seatId] || ''} onChange={(event) => {
+            const selectedId = Number(event.target.value);
+            const profile = saved.data.find((item) => item.id === selectedId);
+            setSelectedProfiles((previous) => ({ ...previous, [passenger.seatId]: selectedId }));
+            updatePassenger(index, profile ? passengerIdentity(profile) : emptyIdentity);
+          }}>
+            <option value="">Ввести данные вручную</option>
+            {saved.data.map((profile) => <option key={profile.id} value={profile.id} disabled={Object.entries(selectedProfiles).some(([seatId, profileId]) => Number(seatId) !== passenger.seatId && profileId === profile.id)}>{profile.firstName} {profile.lastName}{profile.label ? ` — ${profile.label}` : ''}</option>)}
+          </select></label></div>}
+        <PassengerIdentityFields value={passenger} countries={countries.data ?? []} minimumExpiry={dateFormat.format(new Date(details.departureTime))} onChange={(update) => updatePassenger(index, update)} />
         <h3>Дополнительные услуги</h3>
         {catalog.length === 0 ? <p>Дополнительные услуги пока недоступны.</p> : <div className="checkout-services">
           {catalog.map((service) => <label key={service.id}>
@@ -119,7 +134,7 @@ function CheckoutForm({ flightId, tariffId, seatIds, userId }: { flightId: numbe
       </fieldset>)}
       <div className="booking-summary">
         <h2>Итоговая стоимость</h2><strong>{priceFormatter.format(total)}</strong>
-        <p>Зарезервируйте места на 15 минут. Оплатить или отменить бронь можно в личном кабинете.</p>
+        <p>Зарезервируйте места на 15 минут. Оплатить или отменить бронь можно {userId === undefined ? 'по защищённой ссылке' : 'в личном кабинете'}.</p>
         {booking.isError && <p className="form-error" role="alert">{booking.error instanceof ApiError ? booking.error.message : 'Не удалось оформить бронирование'}. {fields.passengers?.join('. ')}</p>}
         <button disabled={blocked || booking.isPending}>{booking.isPending ? 'Резервируем места…' : 'Зарезервировать на 15 минут'}</button>
       </div>

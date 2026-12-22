@@ -11,7 +11,8 @@ import SearchPage from './flights/SearchPage';
 import SearchForm from './flights/SearchForm';
 import FlightPage from './flights/FlightPage';
 import CheckoutPage from './bookings/CheckoutPage';
-import BookingPage from './bookings/BookingPage';
+import BookingPage, { GuestBookingPage } from './bookings/BookingPage';
+import SavedPassengersPage from './passengers/SavedPassengersPage';
 
 function Layout() {
   const currentUser = useCurrentUser();
@@ -23,9 +24,11 @@ function Layout() {
       await queryClient.cancelQueries({ queryKey: currentUserKey });
       await queryClient.cancelQueries({ queryKey: ['admin'] });
       await queryClient.cancelQueries({ queryKey: ['bookings'] });
+      await queryClient.cancelQueries({ queryKey: ['saved-passengers'] });
       queryClient.setQueryData(currentUserKey, null);
       queryClient.removeQueries({ queryKey: ['admin'] });
       queryClient.removeQueries({ queryKey: ['bookings'] });
+      queryClient.removeQueries({ queryKey: ['saved-passengers'] });
       navigate('/', { replace: true });
     },
   });
@@ -83,6 +86,8 @@ export default function App() {
         <Route path="register" element={<AuthPage key="register" mode="register" />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/bookings/:id" element={<BookingPage />} />
+        <Route path="account/passengers" element={<SavedPassengersPage />} />
+        <Route path="guest-bookings/:id" element={<GuestBookingPage />} />
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="flights" replace />} />
           <Route path="flights" element={<FlightsPage />} />

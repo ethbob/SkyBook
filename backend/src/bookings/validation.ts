@@ -1,17 +1,9 @@
 import { z } from 'zod';
-import { isCountryCode } from '../catalog/countries.js';
+import { identitySchema } from '../passengers/validation.js';
 
 const idSchema = z.number().int().positive().max(2147483647);
-const nameSchema = z.string().trim().min(1).max(80);
-const dateSchema = z.string().date();
 const serviceSchema = z.object({ serviceId: idSchema, quantity: z.number().int().min(1).max(9) }).strict();
-const passengerSchema = z.object({
-  firstName: nameSchema,
-  lastName: nameSchema,
-  birthDate: dateSchema,
-  passportNumber: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,30}$/),
-  nationality: z.string().trim().toUpperCase().refine(isCountryCode, 'Выберите страну гражданства из списка'),
-  passportExpiryDate: dateSchema,
+const passengerSchema = identitySchema.extend({
   seatId: idSchema,
   services: z.array(serviceSchema).max(30),
 }).strict().refine((value) => new Set(value.services.map((service) => service.serviceId)).size === value.services.length, 'Услуга указана дважды');
@@ -23,3 +15,8 @@ export const bookingSchema = z.object({
 }).strict().refine((value) => new Set(value.passengers.map((passenger) => passenger.seatId)).size === value.passengers.length, 'Выберите отдельное место для каждого пассажира');
 
 export type BookingInput = z.infer<typeof bookingSchema>;
+
+export const guestBookingSchema = z.object({
+  email: z.string().trim().email('Введите корректную электронную почту').max(254).toLowerCase(),
+  booking: bookingSchema,
+}).strict();

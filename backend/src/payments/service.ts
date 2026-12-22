@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import type Stripe from 'stripe';
 import { prisma } from '../db.js';
 import { CatalogConflict } from '../catalog/crud.js';
+import type { BookingAccess } from '../bookings/access.js';
 import { currency, stripe } from './stripe.js';
 import { processRequestedRefunds } from './refunds.js';
 
@@ -9,9 +10,9 @@ const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Se
 const toCents = (amount: Prisma.Decimal) => amount.mul(100).toNumber();
 const appOrigin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 
-export async function createCheckout(userId: number, bookingId: number) {
+export async function createCheckout(access: BookingAccess, bookingId: number) {
   if (!stripe) throw new CatalogConflict('Тестовая оплата Stripe пока не настроена');
-  const booking = await prisma.booking.findFirst({ where: { id: bookingId, userId }, include: { flight: true } });
+  const booking = await prisma.booking.findFirst({ where: { id: bookingId, ...access }, include: { flight: true } });
   if (!booking) return null;
   if (booking.status !== 'PENDING' || !booking.expiresAt || booking.expiresAt <= new Date() ||
     !['SCHEDULED', 'DELAYED'].includes(booking.flight.status) || booking.flight.departureTime <= new Date()) {
@@ -25,11 +26,12 @@ export async function createCheckout(userId: number, bookingId: number) {
   }
   const amount = toCents(booking.totalPrice);
   if (amount < 50 || amount > 99_999_999) throw new CatalogConflict('Сумма заказа выходит за допустимые пределы оплаты Stripe');
-  const returnUrl = `${appOrigin}/account/bookings/${booking.id}`;
+  const returnUrl = booking.userId === null ? `${appOrigin}/guest-bookings/${booking.id}` : `${appOrigin}/account/bookings/${booking.id}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment', allowed_payment_method_types: ['card'], locale: 'ru', adaptive_pricing: { enabled: false },
     success_url: `${returnUrl}?payment=success`, cancel_url: `${returnUrl}?payment=cancelled`,
     client_reference_id: String(booking.id), metadata: { bookingId: String(booking.id) },
+    customer_email: booking.guestEmail ?? undefined,
     line_items: [{ quantity: 1, price_data: { currency, unit_amount: amount, product_data: { name: `SkyBook — ${booking.bookingCode}` } } }],
   }, { idempotencyKey: `skybook-checkout-${booking.id}-${booking.bookingCode}` });
   if (session.livemode || !session.url) throw new CatalogConflict('Не удалось создать тестовую платёжную сессию');

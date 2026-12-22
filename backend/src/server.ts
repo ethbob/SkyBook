@@ -6,7 +6,8 @@ import { checkOrigin } from './auth/origin.js';
 import { adminCatalogRoutes, publicCatalogRoutes } from './catalog/routes.js';
 import { adminFlightRoutes } from './flights/routes.js';
 import { publicFlightRoutes } from './flights/public.js';
-import { bookingRoutes } from './bookings/routes.js';
+import { bookingRoutes, guestBookingRoutes } from './bookings/routes.js';
+import { savedPassengerRoutes } from './passengers/routes.js';
 import { startBookingExpiry } from './bookings/service.js';
 import { stripeWebhook } from './payments/webhook.js';
 import { startCheckoutExpiry } from './payments/service.js';
@@ -25,6 +26,8 @@ app.get('/api/health', (_request, response) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/bookings', requireAuth, bookingRoutes);
+app.use('/api/guest-bookings', guestBookingRoutes);
+app.use('/api/account/passengers', requireAuth, savedPassengerRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminCatalogRoutes, adminFlightRoutes);
 app.use('/api', publicCatalogRoutes, publicFlightRoutes);
 

@@ -231,3 +231,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .refund-receipt dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; margin: 0 0 10px; }
 .refund-receipt dt { color: #526579; }
 .refund-receipt dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.saved-passenger { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; border: 1px solid #dfe6ef; border-radius: 10px; background: white; padding: 18px; }
+.saved-passenger p { color: #526579; margin: 4px 0 0; }
+.passenger-editor { display: grid; gap: 16px; border: 0; padding: 0; min-width: 0; }
+.saved-passenger-select { margin-bottom: 16px; }
+.guest-contact .catalog-fields { margin: 12px 0; }
+.guest-access h3 { margin: 0 0 8px; }
+.guest-link { display: flex; gap: 8px; flex-wrap: wrap; }
+.guest-link input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #b7c8da; border-radius: 6px; }

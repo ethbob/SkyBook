@@ -25,6 +25,7 @@ export default function AccountPage() {
     <section className="account-home">
       <h1>Личный кабинет</h1>
       <div className="account-profile"><strong>{user.firstName} {user.lastName}</strong><span>{user.email}</span><span>{user.role === 'ADMIN' ? 'Администратор' : 'Пассажир'}</span></div>
+      <p><Link className="primary-link" to="/account/passengers">Мои пассажиры</Link></p>
       <h2>Мои бронирования</h2>
       {created && created.expiresAt && new Date(created.expiresAt).getTime() > now && <div className="reservation-success" role="status">
         <strong>Места успешно зарезервированы!</strong>

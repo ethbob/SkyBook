@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import { CatalogConflict, CatalogValidationError } from '../catalog/crud.js';
 import type { BookingInput } from './validation.js';
+import type { BookingAccess, BookingOwner } from './access.js';
 
 const reservationMinutes = 15;
 const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -10,7 +11,7 @@ const moneyLimit = new Prisma.Decimal('9999999999.99');
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
 
 const bookingSelect = {
-  id: true, bookingCode: true, status: true, totalPrice: true, expiresAt: true, createdAt: true,
+  id: true, bookingCode: true, guestEmail: true, status: true, totalPrice: true, expiresAt: true, createdAt: true,
   flight: { select: { id: true, flightNumber: true, departureTime: true, arrivalTime: true,
     departureAirport: { select: { city: true, airportCode: true } },
     arrivalAirport: { select: { city: true, airportCode: true } },
@@ -33,11 +34,11 @@ export function listBookings(userId: number) {
   return prisma.booking.findMany({ where: { userId }, select: bookingSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
 }
 
-export function findBooking(userId: number, id: number) {
-  return prisma.booking.findFirst({ where: { id, userId }, select: bookingSelect });
+export function findBooking(access: BookingAccess, id: number) {
+  return prisma.booking.findFirst({ where: { id, ...access }, select: bookingSelect });
 }
 
-export async function createBooking(userId: number, input: BookingInput) {
+export async function createBooking(owner: BookingOwner, input: BookingInput) {
   // Retry only collisions of the randomly generated booking code.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -74,7 +75,7 @@ export async function createBooking(userId: number, input: BookingInput) {
         });
         if (totalPrice.gt(moneyLimit)) throw new CatalogValidationError({ passengers: ['Стоимость заказа превышает допустимую сумму'] });
         const booking = await transaction.booking.create({ data: {
-          bookingCode: generateBookingCode(), userId, flightId: flight.id, tariffId: tariff.id, totalPrice,
+          bookingCode: generateBookingCode(), ...owner, flightId: flight.id, tariffId: tariff.id, totalPrice,
           expiresAt: new Date(now.getTime() + reservationMinutes * 60_000), createdAt: now,
         } });
         for (const { passenger, bookingServices } of passengers) {
@@ -99,9 +100,9 @@ export async function createBooking(userId: number, input: BookingInput) {
   throw new CatalogConflict('Не удалось создать код бронирования. Повторите попытку.');
 }
 
-export async function cancelBooking(userId: number, id: number) {
+export async function cancelBooking(access: BookingAccess, id: number) {
   return prisma.$transaction(async (transaction) => {
-    const booking = await transaction.booking.findFirst({ where: { id, userId }, include: { payments: true } });
+    const booking = await transaction.booking.findFirst({ where: { id, ...access }, include: { payments: true } });
     if (!booking) return null;
     if (booking.status === 'PENDING') {
       await transaction.booking.update({ where: { id }, data: { status: 'CANCELLED' } });

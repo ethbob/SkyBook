@@ -49,8 +49,9 @@ model User {
   role         UserRole @default(PASSENGER)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
-  bookings      Booking[]
-  notifications Notification[]
+  bookings        Booking[]
+  notifications   Notification[]
+  savedPassengers SavedPassenger[]
 
   @@map("users")
 }
@@ -129,7 +130,9 @@ model Service {
 model Booking {
   id          Int           @id @default(autoincrement())
   bookingCode String        @unique @db.VarChar(6)
-  userId      Int
+  userId      Int?
+  guestEmail  String?
+  guestAccessTokenHash String? @unique
   flightId    Int
   tariffId    Int
   totalPrice  Decimal       @db.Decimal(12, 2)
@@ -137,7 +140,7 @@ model Booking {
   expiresAt   DateTime?     @db.Timestamptz(3)
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user       User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
   flight     Flight      @relation(fields: [flightId], references: [id], onDelete: Restrict)
   tariff     Tariff      @relation(fields: [tariffId], references: [id], onDelete: Restrict)
   passengers Passenger[]
@@ -148,6 +151,23 @@ model Booking {
   @@index([tariffId])
   @@index([status, expiresAt])
   @@map("bookings")
+}
+
+model SavedPassenger {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  label              String?
+  firstName          String
+  lastName           String
+  birthDate          DateTime @db.Date
+  passportNumber     String
+  nationality        String
+  passportExpiryDate DateTime @db.Date
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("saved_passengers")
 }
 
 model Passenger {
