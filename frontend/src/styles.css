@@ -20,7 +20,7 @@ button, .primary-link {
   cursor: pointer;
   text-decoration: none;
 }
-button:disabled { cursor: wait; opacity: 0.65; }
+button:disabled { cursor: not-allowed; opacity: 0.65; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 3px solid #184d86;
   outline-offset: 3px;
