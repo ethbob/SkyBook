@@ -1,4 +1,5 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import type { ErrorRequestHandler } from 'express';
 import authRoutes from './auth/routes.js';
 import { requireAdmin, requireAuth } from './auth/middleware.js';
@@ -14,6 +15,7 @@ import { startCheckoutExpiry } from './payments/service.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
+const production = process.env.NODE_ENV === 'production';
 
 app.disable('x-powered-by');
 app.use(checkOrigin);
@@ -35,6 +37,14 @@ app.use('/api', (_request, response) => {
   response.status(404).json({ message: 'Маршрут не найден' });
 });
 
+if (production) {
+  const frontendDirectory = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+  app.use(express.static(frontendDirectory));
+  app.get('/{*path}', (_request, response) => {
+    response.sendFile('index.html', { root: frontendDirectory });
+  });
+}
+
 const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
   if (error instanceof SyntaxError && 'status' in error && error.status === 400) {
     response.status(400).json({ message: 'Некорректный JSON' });
@@ -51,7 +61,7 @@ const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
 };
 app.use(handleError);
 
-app.listen(port, '127.0.0.1', () => {
+app.listen(port, production ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`SkyBook API is running on http://localhost:${port}`);
   startBookingExpiry();
   startCheckoutExpiry();

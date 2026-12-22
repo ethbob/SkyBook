@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+Word
+.DS_Store
+**/.DS_Store
+.idea
