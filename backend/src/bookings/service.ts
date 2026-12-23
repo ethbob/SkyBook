@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import { CatalogConflict, CatalogValidationError } from '../catalog/crud.js';
-import { notifyBookingChanged, notifyFlightChanged } from '../notifications/realtime.js';
+import { notifyBookingChanged, notifyFlightChanged, notifyUser } from '../notifications/realtime.js';
 import type { BookingInput } from './validation.js';
 import type { BookingAccess, BookingOwner } from './access.js';
 
@@ -91,10 +91,17 @@ export async function createBooking(owner: BookingOwner, input: BookingInput) {
           });
           if (reserved.count !== 1) throw new CatalogConflict('Место уже недоступно. Выберите другое место.');
         }
+        if (owner.userId !== null) {
+          await transaction.notification.create({ data: {
+            userId: owner.userId,
+            message: `Бронирование ${booking.bookingCode} создано. Места зарезервированы на 15 минут — оплатите заказ до истечения срока резерва.`,
+          } });
+        }
         return transaction.booking.findUniqueOrThrow({ where: { id: booking.id }, select: bookingSelect });
       }, transactionOptions);
       notifyFlightChanged(input.flightId);
       notifyBookingChanged(owner.userId);
+      if (owner.userId !== null) notifyUser(owner.userId);
       return item;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && Array.isArray(error.meta?.target) && error.meta.target.includes('bookingCode')) continue;
@@ -108,11 +115,18 @@ export async function cancelBooking(access: BookingAccess, id: number) {
   const result = await prisma.$transaction(async (transaction) => {
     const booking = await transaction.booking.findFirst({ where: { id, ...access }, include: { payments: true } });
     if (!booking) return null;
+    let notificationCreated = false;
     if (booking.status === 'PENDING') {
       await transaction.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
       await transaction.flightSeat.updateMany({
         where: { status: 'RESERVED', passenger: { bookingId: id } }, data: { status: 'AVAILABLE', passengerId: null },
       });
+      if (booking.userId !== null) {
+        await transaction.notification.create({ data: {
+          userId: booking.userId, message: `Бронирование ${booking.bookingCode} отменено. Места освобождены.`,
+        } });
+        notificationCreated = true;
+      }
     } else if (booking.status === 'CONFIRMED') {
       const payment = booking.payments.find((item) => item.status === 'SUCCEEDED');
       if (!payment?.stripePaymentId) throw new CatalogConflict('Подтверждённый платёж не найден');
@@ -123,22 +137,29 @@ export async function cancelBooking(access: BookingAccess, id: number) {
           refundAmount: payment.amount.mul('0.75').toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
           stripeRefundId: null,
         } });
+        if (booking.userId !== null) {
+          await transaction.notification.create({ data: {
+            userId: booking.userId, message: `Запрос на возврат средств по бронированию ${booking.bookingCode} принят. Ожидается подтверждение Stripe.`,
+          } });
+          notificationCreated = true;
+        }
       }
     } else if (booking.status !== 'CANCELLED') {
       throw new CatalogConflict('Срок резервирования уже истёк');
     }
     const item = await transaction.booking.findUniqueOrThrow({ where: { id }, select: bookingSelect });
-    return { item, userId: booking.userId, released: booking.status === 'PENDING' };
+    return { item, userId: booking.userId, released: booking.status === 'PENDING', notificationCreated };
   }, transactionOptions);
   if (!result) return null;
   if (result.released) notifyFlightChanged(result.item.flight.id);
   notifyBookingChanged(result.userId);
+  if (result.notificationCreated && result.userId !== null) notifyUser(result.userId);
   return result.item;
 }
 
 export async function expireBookings() {
-  const expired = await prisma.booking.findMany({ where: { status: 'PENDING', expiresAt: { lte: new Date() } }, select: { id: true, flightId: true, userId: true } });
-  for (const { id, flightId, userId } of expired) {
+  const expired = await prisma.booking.findMany({ where: { status: 'PENDING', expiresAt: { lte: new Date() } }, select: { id: true, flightId: true, userId: true, bookingCode: true } });
+  for (const { id, flightId, userId, bookingCode } of expired) {
     try {
       const changed = await prisma.$transaction(async (transaction) => {
         const changed = await transaction.booking.updateMany({ where: { id, status: 'PENDING', expiresAt: { lte: new Date() } }, data: { status: 'EXPIRED' } });
@@ -146,11 +167,17 @@ export async function expireBookings() {
         await transaction.flightSeat.updateMany({
           where: { status: 'RESERVED', passenger: { bookingId: id } }, data: { status: 'AVAILABLE', passengerId: null },
         });
+        if (userId !== null) {
+          await transaction.notification.create({ data: {
+            userId, message: `Срок бронирования ${bookingCode} истёк. Места освобождены, выберите рейс заново.`,
+          } });
+        }
         return true;
       }, transactionOptions);
       if (changed) {
         notifyFlightChanged(flightId);
         notifyBookingChanged(userId);
+        if (userId !== null) notifyUser(userId);
       }
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')) throw error;

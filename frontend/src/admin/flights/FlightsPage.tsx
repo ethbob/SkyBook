@@ -19,7 +19,9 @@ const columns = [
 
 type SortKey = typeof columns[number]['key'];
 const flightQueryKey = ['admin', 'flights'] as const;
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+const dateFormatter = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Minsk' });
+const dayFormatter = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Minsk' });
+const pageSize = 25;
 
 function sortValue(flight: Flight, key: SortKey) {
   return {
@@ -42,6 +44,8 @@ export default function FlightsPage() {
   const [editor, setEditor] = useState<FlightEditor | null>(null);
   const [deleting, setDeleting] = useState<Flight | null>(null);
   const [search, setSearch] = useState('');
+  const [departureDate, setDepartureDate] = useState('');
+  const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>('departureTime');
   const [ascending, setAscending] = useState(true);
 
@@ -82,6 +86,7 @@ export default function FlightsPage() {
   }
 
   function changeSort(key: SortKey) {
+    setPage(1);
     if (key === sortKey) setAscending(!ascending);
     else {
       setSortKey(key);
@@ -90,7 +95,8 @@ export default function FlightsPage() {
   }
 
   const term = search.trim().toLocaleLowerCase('ru');
-  const items = (flights.data ?? []).filter((flight) => [
+  const items = (flights.data ?? []).filter((flight) =>
+    (!departureDate || dayFormatter.format(new Date(flight.departureTime)) === departureDate) && [
     flight.flightNumber, flight.departureAirport.airportCode, flight.arrivalAirport.airportCode,
     flight.departureAirport.city, flight.arrivalAirport.city, flight.aircraft.registrationNumber,
     flight.aircraft.model, flightStatusLabels[flight.status],
@@ -100,6 +106,10 @@ export default function FlightsPage() {
     const comparison = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right), 'ru');
     return ascending ? comparison : -comparison;
   });
+
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleItems = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const catalogsReady = airports.isSuccess && aircrafts.isSuccess;
   const canCreate = catalogsReady && airports.data.length >= 2 && aircrafts.data.length >= 1;
@@ -142,7 +152,11 @@ export default function FlightsPage() {
 
       <label className="catalog-search">
         Поиск рейса
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Номер, маршрут, самолёт или статус" />
+        <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Номер, маршрут, самолёт или статус" />
+      </label>
+      <label className="catalog-search">
+        Дата вылета (по Минску)
+        <input type="date" value={departureDate} onChange={(event) => { setDepartureDate(event.target.value); setPage(1); }} />
       </label>
       {flights.isPending ? <p>Загружаем рейсы…</p> : flights.isError ? (
         <div className="catalog-form">
@@ -150,8 +164,10 @@ export default function FlightsPage() {
           <button onClick={() => flights.refetch()}>Повторить попытку</button>
         </div>
       ) : items.length === 0 ? (
-        <p className="catalog-empty">{term ? 'По запросу ничего не найдено' : 'Рейсы пока не созданы'}</p>
+        <p className="catalog-empty">{term || departureDate ? 'По запросу ничего не найдено' : 'Рейсы пока не созданы'}</p>
       ) : (
+        <>
+        <p>Найдено рейсов: {items.length}</p>
         <div className="catalog-table-wrap">
           <table className="catalog-table flights-table" aria-label="Рейсы">
             <thead><tr>
@@ -160,7 +176,7 @@ export default function FlightsPage() {
               </th>)}
               <th scope="col">Действия</th>
             </tr></thead>
-            <tbody>{items.map((flight) => <tr key={flight.id}>
+            <tbody>{visibleItems.map((flight) => <tr key={flight.id}>
               <td>{flight.flightNumber}</td>
               <td>{flight.departureAirport.airportCode} → {flight.arrivalAirport.airportCode}
                 <small className="flight-meta">{flight.departureAirport.city} – {flight.arrivalAirport.city}</small>
@@ -180,6 +196,12 @@ export default function FlightsPage() {
             </tr>)}</tbody>
           </table>
         </div>
+        {pageCount > 1 && <div className="booking-pagination">
+          <button type="button" className="secondary-button" disabled={currentPage === 1 || controlsDisabled} onClick={() => setPage(currentPage - 1)}>Назад</button>
+          <span>Страница {currentPage} из {pageCount}</span>
+          <button type="button" className="secondary-button" disabled={currentPage === pageCount || controlsDisabled} onClick={() => setPage(currentPage + 1)}>Далее</button>
+        </div>}
+        </>
       )}
     </section>
   );

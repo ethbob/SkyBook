@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type Stripe from 'stripe';
 import { prisma } from '../db.js';
-import { notifyBookingChanged, notifyFlightChanged } from '../notifications/realtime.js';
+import { notifyBookingChanged, notifyFlightChanged, notifyUser } from '../notifications/realtime.js';
 import { currency, stripe } from './stripe.js';
 
 // A durable refund request stays associated with the successful payment until Stripe confirms it.
@@ -41,11 +41,18 @@ export async function processRequestedRefunds() {
           if (changed.count === 0) return;
           const booking = await transaction.booking.update({ where: { id: payment.bookingId }, data: { status: 'CANCELLED' } });
           await transaction.flightSeat.updateMany({ where: { status: 'BOOKED', passenger: { bookingId: payment.bookingId } }, data: { status: 'AVAILABLE', passengerId: null } });
+          if (booking.userId !== null) {
+            await transaction.notification.create({ data: {
+              userId: booking.userId,
+              message: `Возврат по бронированию ${booking.bookingCode} подтверждён Stripe: ${payment.refundAmount!.toFixed(2)} USD. Бронирование отменено.`,
+            } });
+          }
           return booking;
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
         if (booking) {
           notifyFlightChanged(booking.flightId);
           notifyBookingChanged(booking.userId);
+          if (booking.userId !== null) notifyUser(booking.userId);
         }
       } else if (refund.status === 'failed' || refund.status === 'canceled') {
         await prisma.payment.updateMany({ where: { id: payment.id, status: 'SUCCEEDED', refundRequestedAt: requestedAt }, data: { refundRequestedAt: null } });

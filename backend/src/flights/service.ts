@@ -14,7 +14,7 @@ const flightInclude = {
 
 const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
 
-function generateSeats(aircraft: { rowCount: number; seatLayout: string }) {
+export function generateSeats(aircraft: { rowCount: number; seatLayout: string }) {
   const rowCount = aircraftSchema.shape.rowCount.safeParse(aircraft.rowCount);
   const layout = aircraftSchema.shape.seatLayout.safeParse(aircraft.seatLayout);
   if (!rowCount.success || !layout.success) {

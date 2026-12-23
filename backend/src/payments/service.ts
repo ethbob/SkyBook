@@ -4,7 +4,7 @@ import { prisma } from '../db.js';
 import { CatalogConflict } from '../catalog/crud.js';
 import type { BookingAccess } from '../bookings/access.js';
 import { currency, stripe } from './stripe.js';
-import { notifyBookingChanged, notifyFlightChanged } from '../notifications/realtime.js';
+import { notifyBookingChanged, notifyFlightChanged, notifyUser } from '../notifications/realtime.js';
 import { processRequestedRefunds } from './refunds.js';
 
 const transactionOptions = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -67,11 +67,17 @@ export async function confirmPayment(session: Stripe.Checkout.Session) {
     await transaction.flightSeat.updateMany({ where: { status: 'RESERVED', passenger: { bookingId: booking.id } }, data: { status: 'BOOKED' } });
     await transaction.payment.update({ where: { id: payment.id }, data: { status: 'SUCCEEDED', paidAt: now } });
     await transaction.ticket.createMany({ data: booking.passengers.map((passenger) => ({ passengerId: passenger.id, ticketNumber: `SB-${booking.bookingCode}-${passenger.id}` })) });
+    if (booking.userId !== null) {
+      await transaction.notification.create({ data: {
+        userId: booking.userId, message: `Оплата бронирования ${booking.bookingCode} подтверждена. Электронные билеты доступны в личном кабинете.`,
+      } });
+    }
     return { flightId: booking.flightId, userId: booking.userId };
   }, transactionOptions);
   if (typeof result === 'object') {
     notifyFlightChanged(result.flightId);
     notifyBookingChanged(result.userId);
+    if (result.userId !== null) notifyUser(result.userId);
     return 'confirmed';
   }
   return result;
@@ -84,7 +90,27 @@ export async function processCompletedSession(session: Stripe.Checkout.Session) 
   const refund = await stripe.refunds.create({ payment_intent: session.payment_intent }, { idempotencyKey: `skybook-late-refund-${session.id}` });
   const currentRefund = refund.status === 'succeeded' ? refund : await stripe.refunds.retrieve(refund.id);
   if (currentRefund.status !== 'succeeded') throw new Error('Stripe refund is not complete');
-  await prisma.payment.updateMany({ where: { stripePaymentId: session.id, status: { notIn: ['SUCCEEDED', 'REFUNDED'] } }, data: { status: 'REFUNDED', refundEmailStatus: 'PENDING', paidAt: new Date(), refundedAt: new Date(), stripeRefundId: currentRefund.id, refundAmount: new Prisma.Decimal(currentRefund.amount).div(100) } });
+  const userId = await prisma.$transaction(async (transaction) => {
+    const payment = await transaction.payment.findUnique({ where: { stripePaymentId: session.id }, include: { booking: true } });
+    if (!payment) return null;
+    const updated = await transaction.payment.updateMany({
+      where: { id: payment.id, status: { notIn: ['SUCCEEDED', 'REFUNDED'] } },
+      data: { status: 'REFUNDED', refundEmailStatus: 'PENDING', paidAt: new Date(), refundedAt: new Date(),
+        stripeRefundId: currentRefund.id, refundAmount: new Prisma.Decimal(currentRefund.amount).div(100) },
+    });
+    if (updated.count !== 1) return null;
+    if (payment.booking.userId !== null) {
+      await transaction.notification.create({ data: {
+        userId: payment.booking.userId,
+        message: `Оплата бронирования ${payment.booking.bookingCode} поступила после завершения резерва. Полный возврат подтверждён Stripe.`,
+      } });
+    }
+    return payment.booking.userId;
+  }, transactionOptions);
+  if (userId !== null) {
+    notifyBookingChanged(userId);
+    notifyUser(userId);
+  }
 }
 
 export async function markSessionExpired(sessionId: string) {
