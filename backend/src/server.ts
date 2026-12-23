@@ -16,7 +16,7 @@ import { savedPassengerRoutes } from './passengers/routes.js';
 import { startBookingExpiry } from './bookings/service.js';
 import { stripeWebhook } from './payments/webhook.js';
 import { startCheckoutExpiry } from './payments/service.js';
-import { startTicketEmailDelivery } from './mail/ticketEmail.js';
+import { startEmailDelivery } from './mail/delivery.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -73,5 +73,5 @@ server.listen(port, production ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`SkyBook API is running on http://localhost:${port}`);
   startBookingExpiry();
   startCheckoutExpiry();
-  startTicketEmailDelivery();
+  startEmailDelivery();
 });

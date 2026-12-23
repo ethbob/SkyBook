@@ -23,7 +23,7 @@ function validMessage(message) {
   return message && typeof message.to === 'string' && /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(message.to) && message.to.length <= 254
     && typeof message.subject === 'string' && message.subject.startsWith('SkyBook ') && message.subject.length <= 200 && !/[\r\n]/.test(message.subject)
     && typeof message.text === 'string' && message.text.length <= 10000
-    && typeof message.idempotencyKey === 'string' && /^skybook-(guest|tickets)-\d+-[A-Z0-9]{6}$/.test(message.idempotencyKey)
+    && typeof message.idempotencyKey === 'string' && /^skybook-(guest|tickets|refund)-\d+-[A-Z0-9]{6}$/.test(message.idempotencyKey)
     && Array.isArray(message.attachments) && message.attachments.length <= 1
     && message.attachments.every(file => file && typeof file.filename === 'string' && /^SkyBook-[A-Z0-9]{6}\.pdf$/.test(file.filename)
       && typeof file.content === 'string' && file.content.length <= 4000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(file.content));

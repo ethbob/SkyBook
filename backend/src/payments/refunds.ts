@@ -37,7 +37,7 @@ export async function processRequestedRefunds() {
       }
       if (refund.status === 'succeeded') {
         const booking = await prisma.$transaction(async (transaction) => {
-          const changed = await transaction.payment.updateMany({ where: { id: payment.id, status: 'SUCCEEDED', refundRequestedAt: requestedAt }, data: { status: 'REFUNDED', refundedAt: new Date() } });
+          const changed = await transaction.payment.updateMany({ where: { id: payment.id, status: 'SUCCEEDED', refundRequestedAt: requestedAt }, data: { status: 'REFUNDED', refundedAt: new Date(), refundEmailStatus: 'PENDING' } });
           if (changed.count === 0) return;
           const booking = await transaction.booking.update({ where: { id: payment.bookingId }, data: { status: 'CANCELLED' } });
           await transaction.flightSeat.updateMany({ where: { status: 'BOOKED', passenger: { bookingId: payment.bookingId } }, data: { status: 'AVAILABLE', passengerId: null } });

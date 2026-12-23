@@ -39,6 +39,12 @@ enum TicketEmailStatus {
   FAILED
 }
 
+enum RefundEmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum PaymentStatus {
   PENDING
   SUCCEEDED
@@ -252,11 +258,15 @@ model Payment {
   refundRequestedAt DateTime?     @db.Timestamptz(3)
   refundAmount      Decimal?      @db.Decimal(12, 2)
   stripeRefundId    String?       @unique
+  refundEmailStatus RefundEmailStatus?
+  refundEmailFirstAttemptAt DateTime? @db.Timestamptz(3)
+  refundEmailLastAttemptAt DateTime? @db.Timestamptz(3)
   createdAt         DateTime      @default(now()) @db.Timestamptz(3)
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
+  @@index([refundEmailStatus, refundEmailLastAttemptAt])
   @@map("payments")
 }
 
